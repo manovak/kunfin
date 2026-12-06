@@ -1,5 +1,6 @@
+import { randomUUID } from "node:crypto";
 import { db } from "../db/client.ts";
-import { companiesFor, companyOf, requireCompany, type Actor } from "./access.ts";
+import { companiesFor, companyOf, requireCompany, roleIn, type Actor } from "./access.ts";
 
 // The companies someone may see (lib/organization.ts, proxy.ts): their own (every one for an administrator).
 
@@ -54,4 +55,95 @@ export async function rememberCompany(actor: Actor, slug: string): Promise<boole
   if (!company) return false;
   await db().updateTable("member").set({ last_company_id: company.id }).where("user_id", "=", actor.userId).execute();
   return true;
+}
+
+// Managing the companies themselves (Settings → Companies), with the rules the Postgres version kept
+// (organization_limit, remove_company): administrators make, archive and remove companies, at most 5 and always one
+// active; owners of a company (and administrators) change its name and time zone.
+export type CompanyChangeError = "notAllowed" | "full" | "lastCompany" | "hasProperties" | "failed";
+const MAX_COMPANIES = 5;
+
+async function isAdmin(actor: Actor): Promise<boolean> {
+  const row = await db().selectFrom("member").select("is_admin").where("user_id", "=", actor.userId).where("removed_at", "is", null).executeTakeFirst();
+  return Boolean(row?.is_admin);
+}
+
+// A new company (administrators), in the given time zone; its address comes from its name (a number added when taken).
+export async function createCompany(actor: Actor, name: string, timeZone: string): Promise<{ error?: CompanyChangeError }> {
+  if (!(await isAdmin(actor))) return { error: "notAllowed" };
+  const { companySlug } = await import("./setup.ts");
+  return db()
+    .transaction()
+    .execute(async (tx) => {
+      const all = await tx.selectFrom("organization").select("slug").forUpdate().execute();
+      if (all.length >= MAX_COMPANIES) return { error: "full" as const };
+      const base = companySlug(name);
+      let slug = base;
+      for (let n = 2; all.some((o) => o.slug === slug); n++) slug = `${base}-${n}`;
+      await tx.insertInto("organization").values({ id: randomUUID(), name, slug, time_zone: timeZone }).execute();
+      return {};
+    });
+}
+
+// A company's name, time zone and logo (owners of it). logo: undefined keeps it, null removes it. Returns the logo it
+// replaced, so its file can go.
+export async function saveCompanySettings(actor: Actor, organizationId: string, values: { name: string; time_zone: string; logo_path?: string | null }): Promise<{ error?: CompanyChangeError; oldLogo?: string | null }> {
+  if ((await roleIn(actor, organizationId)) !== "owner") return { error: "notAllowed" };
+  const before = await db().selectFrom("organization").select("logo_path").where("id", "=", organizationId).executeTakeFirst();
+  await db().updateTable("organization").set(values).where("id", "=", organizationId).execute();
+  return { oldLogo: values.logo_path !== undefined && before?.logo_path !== values.logo_path ? (before?.logo_path ?? null) : null };
+}
+
+// Archive a company, or bring it back (administrators); one company always stays active.
+export async function archiveCompany(actor: Actor, organizationId: string, archive: boolean): Promise<{ error?: CompanyChangeError }> {
+  if (!(await isAdmin(actor))) return { error: "notAllowed" };
+  if (archive) {
+    const others = await db().selectFrom("organization").select("id").where("archived_at", "is", null).where("id", "<>", organizationId).executeTakeFirst();
+    if (!others) return { error: "lastCompany" };
+  }
+  await db().updateTable("organization").set({ archived_at: archive ? new Date() : null }).where("id", "=", organizationId).execute();
+  return {};
+}
+
+// Remove a company without properties (administrators); its company-wide reminders and its roles go with it, and it
+// is no one's last-used company. Returns its logo, so the file can go.
+export async function deleteCompany(actor: Actor, organizationId: string): Promise<{ error?: CompanyChangeError; oldLogo?: string | null }> {
+  if (!(await isAdmin(actor))) return { error: "notAllowed" };
+  const others = await db().selectFrom("organization").select("id").where("id", "<>", organizationId).where("archived_at", "is", null).executeTakeFirst();
+  if (!others) return { error: "lastCompany" };
+  const property = await db().selectFrom("property").select("id").where("organization_id", "=", organizationId).executeTakeFirst();
+  if (property) return { error: "hasProperties" };
+  const before = await db().selectFrom("organization").select("logo_path").where("id", "=", organizationId).executeTakeFirst();
+  if (!before) return { error: "failed" };
+  await db()
+    .transaction()
+    .execute(async (tx) => {
+      await tx.updateTable("reminder").set({ repeat_of: null }).where("organization_id", "=", organizationId).execute();
+      await tx.deleteFrom("reminder").where("organization_id", "=", organizationId).execute();
+      await tx.deleteFrom("membership").where("organization_id", "=", organizationId).execute();
+      await tx.updateTable("member").set({ last_company_id: null }).where("last_company_id", "=", organizationId).execute();
+      await tx.deleteFrom("organization").where("id", "=", organizationId).execute();
+    });
+  return { oldLogo: before.logo_path };
+}
+
+// What Settings → Companies counts per company the actor can see: its properties (archived and extras too), its
+// company-wide reminders (no property) and its people's roles.
+export async function companiesOverview(actor: Actor) {
+  const ids = await companiesFor(actor, "view");
+  if (ids.length === 0) return { properties: [], reminders: [], roles: [] };
+  const [properties, reminders, roles] = await Promise.all([
+    db().selectFrom("property").select(["organization_id", "archived_at", "main_property_id"]).where("organization_id", "in", ids).execute(),
+    db().selectFrom("reminder").select("organization_id").where("property_id", "is", null).where("organization_id", "in", ids).execute(),
+    db().selectFrom("membership").select(["organization_id", "user_id", "role"]).where("organization_id", "in", ids).execute(),
+  ]);
+  return { properties: properties.map((p) => ({ ...p, archived_at: p.archived_at?.toISOString() ?? null })), reminders, roles };
+}
+
+// Where the actor's properties are (country, postal code, town), in all their companies: the suppliers directory's
+// countries and regions to show first.
+export async function propertyPlaces(actor: Actor): Promise<{ country: string; postal_code: string | null; city: string | null }[]> {
+  const ids = await companiesFor(actor, "view");
+  if (ids.length === 0) return [];
+  return db().selectFrom("property").select(["country", "postal_code", "city"]).where("organization_id", "in", ids).execute();
 }

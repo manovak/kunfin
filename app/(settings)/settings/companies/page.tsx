@@ -6,7 +6,8 @@ import { requireOwnerOf } from "@/lib/auth";
 import { messages } from "@/lib/i18n";
 import { DEFAULT_TIME_ZONE, formatDate, isTimeZone, plural, todayIso } from "@/lib/i18n/locale";
 import { companyPath, getOrganization, listOrganizations, logoSrc, shownName } from "@/lib/organization";
-import { createClient } from "@/lib/supabase/server";
+import { companiesOverview } from "@/lib/data/companies";
+import { directory as listDirectory } from "@/lib/data/people";
 import {
   cardClass,
   cardHeaderClass,
@@ -38,20 +39,12 @@ export default async function CompaniesPage({ searchParams }: PageProps<"/settin
   const t = messages(member.locale);
   const c = t.settings.companyList;
   const { error: failed, at } = await searchParams;
-  const supabase = await createClient();
-  const [all, current, properties, reminders, roles, directory, request] = await Promise.all([
-    listOrganizations(),
-    getOrganization(),
-    supabase.from("property").select("organization_id, archived_at, main_property_id"),
-    supabase.from("reminder").select("organization_id").is("property_id", null),
-    supabase.from("membership").select("organization_id, user_id, role"),
-    supabase.rpc("member_directory"),
-    headers(),
-  ]);
-  if (properties.error) throw properties.error;
-  if (reminders.error) throw reminders.error;
-  if (roles.error) throw roles.error;
-  if (directory.error) throw directory.error;
+  const actor = { userId: member.id };
+  const [all, current, overview, listed, request] = await Promise.all([listOrganizations(), getOrganization(), companiesOverview(actor), listDirectory(actor), headers()]);
+  const properties = { data: overview.properties };
+  const reminders = { data: overview.reminders };
+  const roles = { data: overview.roles };
+  const directory = { data: listed };
   const active = all.filter((o) => !o.archived_at);
   const archived = all.filter((o) => o.archived_at);
   // A refused change (Archive, Remove, Restore): its reason in that company's line, or at the top when it names none.
