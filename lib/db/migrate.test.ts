@@ -41,11 +41,11 @@ before(async () => {
   if (url) await emptyTestDatabase(url);
 });
 
-test("migrate: an empty database gets kunfin's 29 tables and the latest_rate view, once", { skip }, async () => {
+test("migrate: an empty database gets kunfin's 34 tables and the latest_rate view, once", { skip }, async () => {
   if (!url) return;
-  assert.deepEqual(await migrate(url), ["0001_baseline.sql"]);
+  assert.deepEqual(await migrate(url), ["0001_baseline.sql", "0002_logins.sql"]);
   const tables = "select count(*) as n from information_schema.tables where table_schema = database() and table_name <> 'kunfin_migration'";
-  assert.equal(await count(url, `${tables} and table_type = 'BASE TABLE'`), 29);
+  assert.equal(await count(url, `${tables} and table_type = 'BASE TABLE'`), 34);
   assert.equal(await count(url, `${tables} and table_type = 'VIEW'`), 1);
   assert.deepEqual(await migrate(url), []); // the second start finds nothing to do
 });
@@ -54,7 +54,7 @@ test("migrate: two servers starting at once run each file once", { skip }, async
   if (!url) return;
   await emptyTestDatabase(url);
   const [a, b] = await Promise.all([migrate(url), migrate(url)]);
-  assert.deepEqual([...a, ...b], ["0001_baseline.sql"]);
+  assert.deepEqual([...a, ...b], ["0001_baseline.sql", "0002_logins.sql"]);
 });
 
 test("migrate: refuses a database a newer kunfin has updated", { skip }, async () => {
