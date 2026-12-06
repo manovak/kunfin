@@ -5,11 +5,12 @@ import { redirect } from "next/navigation";
 import { requireAdmin, requireEditorSomewhere, requireOwnerOf } from "@/lib/auth";
 import { sameCompanyName } from "@/lib/companies";
 import { listCompanies } from "@/lib/costs";
+import { archiveCompany as archiveCompanyRow, createCompany, deleteCompany as deleteCompanyRow, saveCompanySettings } from "@/lib/data/companies";
+import { addSupplier, removeSupplier, updateSupplier } from "@/lib/data/suppliers";
 import { UUID } from "@/lib/properties";
 import { DOCUMENT_BUCKET } from "@/lib/documents";
 import { isTimeZone } from "@/lib/i18n/locale";
 import { getOrganization } from "@/lib/organization";
-import type { TablesUpdate } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 import { findCatalogEntry } from "@/lib/supplier-catalog";
 import { MAX_DOCUMENT_BYTES, NAME_MAX, parseCompany, parseOrganization, type SupplierError } from "@/lib/validate";
@@ -58,31 +59,33 @@ const sameName = async (name: string, except?: string) => {
 };
 
 export async function addCompany(_state: CompanyFormState, formData: FormData): Promise<CompanyFormState> {
-  await requireEditorSomewhere(); // editors add a supplier from a bill's list too
+  const member = await requireEditorSomewhere(); // editors add a supplier from a bill's list too
   const parsed = parseCompany(formData);
   if (!parsed.ok) return { errors: parsed.errors, ...typed(formData) };
   const duplicate = await sameName(parsed.value.name);
   if (duplicate) return { duplicate, ...typed(formData) };
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("company").insert(parsed.value).select("id, name, category").single();
-  if (error) return { failed: true, ...typed(formData) };
-  return { ...saved(), company: data };
+  try {
+    const company = await addSupplier({ userId: member.id }, parsed.value);
+    return { ...saved(), company };
+  } catch {
+    return { failed: true, ...typed(formData) };
+  }
 }
 
 export async function updateCompany(companyId: string, _state: CompanyFormState, formData: FormData): Promise<CompanyFormState> {
-  await requireOwnerOf();
+  const member = await requireOwnerOf();
   const parsed = parseCompany(formData);
   if (!parsed.ok) return { errors: parsed.errors, ...typed(formData) };
   const duplicate = await sameName(parsed.value.name, companyId);
   if (duplicate) return { duplicate, ...typed(formData) };
-  const supabase = await createClient();
   const link = parseLink(formData);
   if (link === "invalid") return { errors: { catalogKey: "required" }, ...typed(formData) };
-  const { error } = await supabase
-    .from("company")
-    .update({ ...parsed.value, ...(link !== undefined && { catalog_key: link }) })
-    .eq("id", companyId);
-  if (error) return { failed: true, ...typed(formData) };
+  try {
+    const changed = await updateSupplier({ userId: member.id }, companyId, { ...parsed.value, ...(link !== undefined && { catalog_key: link }) });
+    if (!changed) return { failed: true, ...typed(formData) };
+  } catch {
+    return { failed: true, ...typed(formData) };
+  }
   return saved();
 }
 
@@ -90,29 +93,28 @@ export async function updateCompany(companyId: string, _state: CompanyFormState,
 // of your suppliers, with its website and catalog key. A supplier you already have by that name is linked to the
 // entry instead (owners; its own website kept), so it isn't added twice. company: the one added or linked.
 export async function addFromCatalog(catalogKey: string): Promise<{ company?: SavedCompany; failed?: boolean }> {
-  await requireEditorSomewhere();
+  const member = await requireEditorSomewhere();
+  const actor = { userId: member.id };
   const found = findCatalogEntry(catalogKey);
   if (!found) return { failed: true };
   const { entry } = found;
   const companies = await listCompanies();
   const have = companies.find((c) => c.catalog_key === catalogKey) ?? sameCompanyName(companies, entry.name);
-  const supabase = await createClient();
   if (have) {
     if (!have.catalog_key) {
-      // Only owners may edit a supplier (RLS); for an editor it stays as it was, which is fine.
-      await supabase.from("company").update({ catalog_key: catalogKey, website: have.website ?? entry.website ?? null }).eq("id", have.id);
+      // Only owners may edit a supplier; for an editor it stays as it was, which is fine.
+      await updateSupplier(actor, have.id, { catalog_key: catalogKey, website: have.website ?? entry.website ?? null }).catch(() => false);
     }
     revalidatePath("/", "layout");
     return { company: { id: have.id, name: have.name, category: have.category } };
   }
-  const { data, error } = await supabase
-    .from("company")
-    .insert({ name: entry.name, category: "bills", website: entry.website ?? null, catalog_key: catalogKey })
-    .select("id, name, category")
-    .single();
-  if (error) return { failed: true };
-  revalidatePath("/", "layout");
-  return { company: data };
+  try {
+    const company = await addSupplier(actor, { name: entry.name, category: "bills", website: entry.website ?? null, catalog_key: catalogKey });
+    revalidatePath("/", "layout");
+    return { company };
+  } catch {
+    return { failed: true };
+  }
 }
 
 // A company's Edit (Settings → Companies). error: the name is missing or too long; failed: anything else; name: what was typed.
@@ -122,22 +124,20 @@ export type CompanyEditState = { error?: "required" | "tooLong"; failed?: boolea
 // the database allows only them (an update it refuses changes no row, which counts as failed). A replaced or removed
 // logo's file goes.
 export async function saveCompany(organizationId: string, _state: CompanyEditState, formData: FormData): Promise<CompanyEditState> {
-  await requireOwnerOf();
+  const member = await requireOwnerOf();
   const name = String(formData.get("name") ?? "");
   const parsed = parseOrganization(formData);
   if (!parsed.ok) return parsed.error === "tooLong" ? { error: "tooLong", name } : { failed: true, name };
   if (!parsed.name) return { error: "required", name };
   const zone = String(formData.get("timeZone") ?? "");
   if (!UUID.test(organizationId) || !isTimeZone(zone)) return { failed: true, name };
-  const supabase = await createClient();
-  const { data: before } = await supabase.from("organization").select("logo_path").eq("id", organizationId).maybeSingle();
-  const row: TablesUpdate<"organization"> = { name: parsed.name, time_zone: zone };
-  if (parsed.logo !== "keep") row.logo_path = parsed.logo || null;
-  const { data, error } = await supabase.from("organization").update(row).eq("id", organizationId).select("id");
-  if (error || data.length === 0) return { failed: true, name };
-  if (parsed.logo !== "keep" && before?.logo_path && before.logo_path !== parsed.logo) {
-    await supabase.storage.from(DOCUMENT_BUCKET).remove([before.logo_path]);
-  }
+  // A replaced logo's old file stays until files move to kunfin's own storage (they still live in Supabase).
+  const result = await saveCompanySettings({ userId: member.id }, organizationId, {
+    name: parsed.name,
+    time_zone: zone,
+    ...(parsed.logo !== "keep" && { logo_path: parsed.logo || null }),
+  }).catch(() => ({ error: "failed" as const }));
+  if (result.error) return { failed: true, name };
   revalidatePath("/", "layout"); // the name, logo and "today" change everywhere
   return { done: true };
 }
@@ -160,13 +160,12 @@ export type NewCompanyState = { error?: "required" | "tooLong" | "full" | "faile
 // Settings → Companies → New company (administrators; the database allows only them, and 5 companies at most). It
 // starts in the time zone of the company you are in; its web name comes from its name (organization_slug).
 export async function addOrganization(_state: NewCompanyState, formData: FormData): Promise<NewCompanyState> {
-  await requireAdmin();
+  const member = await requireAdmin();
   const name = String(formData.get("name") ?? "").trim();
   if (!name) return { error: "required", name };
   if (name.length > NAME_MAX) return { error: "tooLong", name };
-  const supabase = await createClient();
-  const { error } = await supabase.from("organization").insert({ name, time_zone: (await getOrganization()).timeZone });
-  if (error) return { error: error.code === "23514" ? "full" : "failed", name };
+  const result = await createCompany({ userId: member.id }, name, (await getOrganization()).timeZone).catch(() => ({ error: "failed" as const }));
+  if (result.error) return { error: result.error === "full" ? "full" : "failed", name };
   revalidatePath("/", "layout");
   return { done: true };
 }
@@ -175,44 +174,36 @@ export type CompanyError = "lastCompany" | "full" | "hasProperties" | "failed";
 
 // Back to Settings → Companies (one address for every company), with why when refused and which company (at), so the
 // page shows it in that company's line.
-function companiesPage(error: { code?: string; message?: string } | null, at = "") {
+function companiesPage(error: string | undefined, at = "") {
   const page = "/settings/companies";
   if (!error) return page;
-  const why: CompanyError =
-    error.code === "23514" ? (error.message?.includes("at least one") ? "lastCompany" : "full") : error.code === "23503" ? "hasProperties" : "failed";
+  const why: CompanyError = error === "lastCompany" || error === "full" || error === "hasProperties" ? error : "failed";
   return `${page}?error=${why}${UUID.test(at) ? `&at=${at}` : ""}`;
 }
 
 // Archive a company that has properties, or restore it, from Settings → Companies (administrators). Nothing is deleted;
 // the database keeps one company active and at most 5.
 export async function archiveCompany(organizationId: string, archive: boolean) {
-  await requireAdmin();
-  const supabase = await createClient();
-  const { error } = UUID.test(organizationId)
-    ? await supabase.from("organization").update({ archived_at: archive ? new Date().toISOString() : null }).eq("id", organizationId)
-    : { error: { code: "" } };
+  const member = await requireAdmin();
+  const result = UUID.test(organizationId) ? await archiveCompanyRow({ userId: member.id }, organizationId, archive) : { error: "failed" };
   revalidatePath("/", "layout");
-  redirect(companiesPage(error, organizationId));
+  redirect(companiesPage(result.error, organizationId));
 }
 
 // Remove a company without properties, from its Edit (administrators): its company-wide reminders and roles go with it,
 // and its logo's file (remove_company).
 export async function deleteCompany(organizationId: string) {
-  await requireAdmin();
-  const supabase = await createClient();
-  if (!UUID.test(organizationId)) redirect(companiesPage({ code: "" }));
-  const { data: before } = await supabase.from("organization").select("logo_path").eq("id", organizationId).maybeSingle();
-  const { error } = await supabase.rpc("remove_company", { p_id: organizationId });
-  if (!error && before?.logo_path) await supabase.storage.from(DOCUMENT_BUCKET).remove([before.logo_path]);
+  const member = await requireAdmin();
+  if (!UUID.test(organizationId)) redirect(companiesPage("failed"));
+  // Its logo's file stays until files move to kunfin's own storage (they still live in Supabase).
+  const result = await deleteCompanyRow({ userId: member.id }, organizationId).catch(() => ({ error: "failed" as const }));
   revalidatePath("/", "layout");
-  redirect(companiesPage(error, organizationId));
+  redirect(companiesPage(result.error, organizationId));
 }
 
 // Only a company no cost uses; the database refuses the others (the dialog hides the button for them).
 export async function removeCompany(companyId: string) {
-  await requireOwnerOf();
-  const supabase = await createClient();
-  const { error } = await supabase.from("company").delete().eq("id", companyId);
-  if (error) throw error;
+  const member = await requireOwnerOf();
+  if (!(await removeSupplier({ userId: member.id }, companyId))) throw new Error("This supplier is still in use");
   revalidatePath("/", "layout");
 }
