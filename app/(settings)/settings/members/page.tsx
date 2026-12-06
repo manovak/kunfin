@@ -8,9 +8,10 @@ import { messages } from "@/lib/i18n";
 import { formatDate, todayIso } from "@/lib/i18n/locale";
 import { daysLeft } from "@/lib/invites";
 import { isRole, type Role } from "@/lib/roles";
-import type { Json } from "@/lib/supabase/database.types";
+import { ownedCompanyIds } from "@/lib/data/companies";
+import { directory as listDirectory, openInvites as listOpenInvites, rolesInOwned } from "@/lib/data/people";
+import type { Json } from "@/lib/db/types";
 import { listOrganizations, logoSrc, shownName } from "@/lib/organization";
-import { createClient } from "@/lib/supabase/server";
 import {
   cardClass,
   errorTextClass,
@@ -61,34 +62,26 @@ export default async function MembersPage({ searchParams }: PageProps<"/settings
   const { settings: t, common } = messages(member.locale);
   const m = t.members;
   const { error: failed, at } = await searchParams;
-  const supabase = await createClient();
-  const [directory, all, owned, invitations] = await Promise.all([
-    supabase.rpc("member_directory"),
+  const actor = { userId: member.id };
+  const [listed, all, owned, open, roleRows] = await Promise.all([
+    listDirectory(actor),
     listOrganizations(), // A–Z; archived ones are not in the grid
-    supabase.from("membership").select("organization_id").eq("user_id", member.id).eq("role", "owner"),
-    // Open invites you may see (the database: all for an administrator, else those to companies you own).
-    supabase
-      .from("invitation")
-      .select("id, email, is_admin, roles, invited_by, created_at, expires_at")
-      .is("accepted_at", null)
-      .is("cancelled_at", null)
-      .order("created_at", { ascending: false }),
+    ownedCompanyIds(actor), // an administrator: every company
+    listOpenInvites(actor), // all for an administrator, else those to companies you own
+    rolesInOwned(actor),
   ]);
-  if (directory.error) throw directory.error;
-  if (owned.error) throw owned.error;
-  if (invitations.error) throw invitations.error;
+  const directory = { data: listed.map((p) => ({ ...p, last_active: p.last_active?.toISOString() ?? null })) };
+  const invitations = {
+    data: open.map((i) => ({ ...i, roles: i.roles as unknown as Json, created_at: i.created_at.toISOString(), expires_at: i.expires_at.toISOString() })),
+  };
   const names = new Map(directory.data.map((p) => [p.user_id, p.display_name || p.email]));
   const orgName = new Map(all.map((o) => [o.id, shownName(o) || "—"]));
-  const ownIds = new Set(owned.data.map((r) => r.organization_id));
+  const ownIds = new Set(owned);
   const companies = all
     .filter((o) => !o.archived_at && (member.isAdmin || ownIds.has(o.id)))
     .map((o) => ({ id: o.id, name: shownName(o) || "—", logo: logoSrc({ slug: o.slug, logoPath: o.logo_path }), color: colorOf(all, o.id) }));
-  const roleRows = companies.length
-    ? await supabase.from("membership").select("organization_id, user_id, role").in("organization_id", companies.map((c) => c.id))
-    : { data: [], error: null };
-  if (roleRows.error) throw roleRows.error;
   const roles: Record<string, Record<string, Role>> = {};
-  for (const r of roleRows.data) if (isRole(r.role)) (roles[r.user_id] ??= {})[r.organization_id] = r.role;
+  for (const r of roleRows) if (isRole(r.role)) (roles[r.user_id] ??= {})[r.organization_id] = r.role;
 
   const seen = (at: string | null) => (at ? m.lastActive.replace("{date}", formatDate(member.locale, todayIso(new Date(at)))) : m.neverActive);
   const nameOf = (p: { user_id: string; display_name: string; email: string }) =>
