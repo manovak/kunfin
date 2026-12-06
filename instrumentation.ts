@@ -4,6 +4,12 @@
 // and the database's own message (the app's code never logs: CONSTRAINTS.md G2).
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  // After a form's server action redirects, Next.js fetches the next page from this server to send it along. It asks
+  // the site's public address, which a host's server can't always reach from inside (Hostinger can't): ask this
+  // server directly instead. Next's own setting for it (internal; without it Next falls back to a plain page change).
+  if (process.env.NODE_ENV === "production" && !process.env.__NEXT_PRIVATE_ORIGIN) {
+    process.env.__NEXT_PRIVATE_ORIGIN = `http://127.0.0.1:${process.env.PORT ?? 3000}`;
+  }
   const { startDatabase } = await import("./lib/db/startup.ts");
   const result = await startDatabase();
   if (result.state === "no-url") console.warn("kunfin: DATABASE_URL is not set");
