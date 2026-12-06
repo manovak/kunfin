@@ -1,0 +1,58 @@
+# Companies & people
+
+## Invite someone {#invite}
+
+Give a co-owner or a helper access to a company.
+
+1. Open **Settings → Members** and press **+ Invite**.
+2. Fill in their email and name, and pick their role in each company.
+3. Press **Invite** and send them the link. It works once, for 7 days.
+
+## Help someone who forgot their password {#sign-in-link}
+
+kunfin sends no email, so an administrator gives them a link to choose a new password.
+
+1. Open **Settings → Members** and press **Edit** on their row.
+2. Next to **Password**, press **Copy sign-in link**.
+3. Send them the link, for example by WhatsApp or SMS. It works once, for 24 hours.
+4. They open it, type a new password twice and press **Save and sign in**.
+
+- Their other devices are signed out; there they sign in with the new password.
+- A new link replaces the old one. Only administrators can make one, and not for themselves: they use **Change password** in **Settings → My account**.
+
+## Roles: who can do what {#roles}
+
+Each person has a role in each company.
+
+- An **administrator** can do everything, in every company.
+- An **owner** can do everything in their company: properties, settings, people.
+- An **editor** does the work: leases, bills, costs, maintenance, reminders, documents.
+- A **viewer** sees everything and changes nothing.
+
+> Change someone's role in **Settings → Members**, with **Edit** on their row.
+
+## Switch between companies {#switch-company}
+
+With more than one company, their logos sit in a strip left of the menu.
+
+1. Click a company's logo to open it. Ctrl+click opens it in a new tab.
+2. A red number on a logo is how many things there are late or due within 7 days.
+
+> Everything you see belongs to the company you are in; kunfin opens the one you used last.
+
+## Move a property to another company {#move-property}
+
+When a property changes hands between your companies.
+
+1. Open **Settings → Properties** and press **Edit** on the property.
+2. Press **Move** (bottom left) and pick the company.
+3. Press **Move**. Everything goes with it: leases, costs, documents and reminders.
+
+## Add a contractor {#contractor}
+
+The people who do the work: plumbers, electricians, cleaners.
+
+1. Open **Contractors** in the menu and press **+ Add contractor**.
+2. Fill in the name, its trades, website and address.
+3. Add its contacts: name, role, phone and email. **Make main contact** picks the one on its card.
+4. Press **Save**. It can now be picked as **Done by** in the maintenance log.

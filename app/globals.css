@@ -1,0 +1,364 @@
+@import "tailwindcss";
+
+/* Chart bars (chart-bars.tsx): a bar's height and a part's share of a bar as classes in whole percent, since inline
+   styles are not used (CONSTRAINTS.md D3). */
+@source inline("h-{0..100}/100");
+@source inline("grow-{1..100}");
+
+/* A property photo where its owner placed it (Position photo, lib/photo.ts): photo-x-* and photo-y-* the point, in % of
+   its width and height, that sits at the same point of its frame, photo-zoom-* how far it is zoomed in about it (in %).
+   Whole numbers as classes, since inline styles are not used. */
+@source inline("photo-x-{0..100}");
+@source inline("photo-y-{0..100}");
+@source inline("photo-zoom-{100..200}");
+
+/* dark: follows the theme the app shows: Dark picked in Settings, or a dark device unless Light was picked. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+}
+
+/* On a phone (and a computer zoomed far in) the tab bar is fixed at the bottom: what gets keyboard focus scrolls into
+   view above it, never behind it (WCAG 2.2, 2.4.11). */
+@media (width < 48rem) {
+  html {
+    scroll-padding-bottom: 6rem;
+  }
+}
+
+/* shortcuts-off: keyboard shortcuts turned off in Settings → My account → Accessibility (data-shortcuts on <html>), so
+   the "/" key hints hide. */
+@custom-variant shortcuts-off (&:where([data-shortcuts="off"] *));
+
+/* Less motion: picked in Settings → My account → Accessibility (data-motion on <html>), or the device asks for it while
+   Motion is "Same as device". Nothing moves: no transitions or animations (a chevron still points the new way). */
+@layer base {
+  :root[data-motion="less"] *,
+  :root[data-motion="less"] *::before,
+  :root[data-motion="less"] *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0s !important;
+      animation-duration: 0s !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/*
+ * Design tokens ("Ledger"): every color is defined once, as light-dark(light, dark).
+ * The theme follows the device unless the user picked Light or Dark (data-theme on <html>).
+ * lib/contrast.test.ts checks the text/background pairs for WCAG contrast.
+ */
+:root {
+  color-scheme: light dark;
+  --canvas: light-dark(#f8fafc, #111214);
+  --surface: light-dark(#ffffff, #1a1c1f);
+  --surface-2: light-dark(#f1f5f9, #24272b);
+  --ink: light-dark(#0f172a, #f1f3f5);
+  --muted: light-dark(#475569, #a3aab4);
+  --faint: light-dark(#94a3b8, #5d646e);
+  --line: light-dark(#e2e8f0, #2d3136);
+  --rule: light-dark(#eef2f6, #24272b); /* rules between rows inside a card, one step lighter than line */
+  --control: light-dark(#cbd5e1, #3d424a); /* field borders, one step stronger than line */
+  --primary: light-dark(#0f172a, #f1f3f5); /* buttons: near-black, inverted in dark */
+  --on-primary: light-dark(#ffffff, #111214);
+  --brand: light-dark(#1e3a8a, #93b4ff); /* cobalt for data: today, rented, the result, a selection */
+  --on-brand: light-dark(#ffffff, #0b1530);
+  --brand-soft: light-dark(#dbe5fb, #1b2747);
+  --on-brand-soft: light-dark(#1e3a8a, #bcd0ff);
+  --danger: light-dark(#b42318, #ff8a7a);
+  --danger-soft: light-dark(#fee4e2, #3b1f1c);
+  --on-danger-soft: light-dark(#912018, #ffc9c1);
+  --danger-mark: light-dark(#d92d20, #f26b5b); /* dots and the costs bar, not text */
+  --good: light-dark(#067647, #5ccf8a); /* green text: a cost that went down against last year (YearChange); up is danger */
+  --good-soft: light-dark(#dcf2e3, #173323); /* a change for the better as a chip (YearChange chip) */
+  --on-good-soft: light-dark(#067647, #b3ebc7);
+  --planned-soft: light-dark(#dbe5fb, #1b2747);
+  --on-planned-soft: light-dark(#1e3a8a, #bcd0ff);
+  --home: light-dark(#15803d, #5ccf8a); /* green for a home (a property's use): the sidebar's dot, not text */
+  --empty: light-dark(#7b8aa0, #6b7280); /* grey for an empty property's dot: 3:1 against the canvas and a row (WCAG 1.4.11) */
+  --home-soft: light-dark(#dcf2e3, #173323);
+  --on-home-soft: light-dark(#14532d, #b3ebc7);
+  /* The home card's cost kinds, in fixed order (housing, bills, utilities, insurance, maintenance): marks only, never
+     text. A validated categorical order (dataviz reference palette, slots 1-5), checked on these surfaces. */
+  --chart-1: light-dark(#2a78d6, #3987e5);
+  --chart-2: light-dark(#eb6834, #d95926);
+  --chart-3: light-dark(#1baf7a, #199e70);
+  --chart-4: light-dark(#eda100, #c98500);
+  --chart-5: light-dark(#e87ba4, #d55181);
+  /* A company's colour in the rail, behind its white initials until it has a logo, by the order the companies were
+     made: five far apart, each dark enough for white text in both themes. */
+  --company-1: light-dark(#1e3a8a, #2848a8);
+  --company-2: light-dark(#0f766e, #0f766e);
+  --company-3: light-dark(#7e22ce, #7e22ce);
+  --company-4: light-dark(#b45309, #a14a08);
+  --company-5: light-dark(#be123c, #be123c);
+  --on-company: light-dark(#ffffff, #ffffff);
+  /* The Dashboard (marks only): income bars (expenses are danger-mark), and a home's costs by kind (housing, bills &
+     utilities, insurance), dark to light on white, light to dark on the dark theme's card; slice-4 the extras', in teal
+     so it stands apart from the three blues. */
+  --income: light-dark(#4655c8, #8c9df2);
+  --slice-1: light-dark(#2b3a9e, #8c9df2);
+  --slice-2: light-dark(#6f82e8, #5d6fd6);
+  --slice-3: light-dark(#b9c4f6, #34428f);
+  --slice-4: light-dark(#0f766e, #2a9d8f);
+  --shadow-tint: light-dark(rgb(15 23 42 / 0.04), transparent);
+  --ring: light-dark(transparent, #2d3136);
+  --shade: light-dark(#0f172a, #0a0b0d); /* the property photo's scrim, and its ground when there is no photo */
+  --on-photo: light-dark(#ffffff, #ffffff); /* text on the photo, in both themes */
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+@theme inline {
+  /* The pages' widest (max-w-page): on a wide screen the content stays centred and readable instead of stretching. */
+  --container-page: 105rem;
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-line: var(--line);
+  --color-rule: var(--rule);
+  --color-control: var(--control);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-brand: var(--brand);
+  --color-on-brand: var(--on-brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-on-brand-soft: var(--on-brand-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-on-danger-soft: var(--on-danger-soft);
+  --color-danger-mark: var(--danger-mark);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-on-good-soft: var(--on-good-soft);
+  --color-shade: var(--shade);
+  --color-on-photo: var(--on-photo);
+  --color-planned-soft: var(--planned-soft);
+  --color-on-planned-soft: var(--on-planned-soft);
+  --color-income: var(--income);
+  --color-slice-1: var(--slice-1);
+  --color-slice-2: var(--slice-2);
+  --color-slice-3: var(--slice-3);
+  --color-slice-4: var(--slice-4);
+  --color-home: var(--home);
+  --color-empty: var(--empty);
+  --color-home-soft: var(--home-soft);
+  --color-on-home-soft: var(--on-home-soft);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-company-1: var(--company-1);
+  --color-company-2: var(--company-2);
+  --color-company-3: var(--company-3);
+  --color-company-4: var(--company-4);
+  --color-company-5: var(--company-5);
+  --color-on-company: var(--on-company);
+  /* Fixed on purpose: the Appearance swatches in Settings picture each theme's canvas, whatever theme is on. */
+  --color-swatch-light: #f8fafc;
+  --color-swatch-dark: #111214;
+  --font-sans: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
+  /* The small size (dates, captions, chart labels, tags): 13 px rather than Tailwind's 12, so it reads easily beside
+     14-16 px text (28.11.2026). */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: calc(1.125 / 0.8125);
+  /* A quiet lift in light mode; on a dark page a shadow doesn't show, so the ring draws the edge. */
+  --shadow-card: 0 1px 2px var(--shadow-tint), 0 2px 6px var(--shadow-tint), 0 0 0 1px var(--ring);
+}
+
+/* A stay in the Dashboard's rentals timeline (a short-term booking): stripes of the lease's colour, so it differs from a
+   lease by pattern, not only by shade (WCAG 1.4.1). */
+@utility stay-stripes {
+  background-image: repeating-linear-gradient(135deg, var(--color-income) 0 3px, color-mix(in srgb, var(--color-income) 35%, transparent) 3px 7px);
+}
+
+/* Press feedback for anything pressable: quick, from a strong ease-out, none when motion is reduced. */
+@utility press {
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 150ms ease, color 150ms ease, opacity 150ms ease;
+  &:active {
+    transform: scale(0.97);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &:active {
+      transform: none;
+    }
+  }
+  :root[data-motion="less"] &:active {
+    transform: none;
+  }
+}
+
+/* A date field's calendar is a popover, so it floats over a dialog's edges instead of growing the dialog's scroll area.
+   It sits under the field (date-anchor, set on the field while its calendar is open), its right edge on the calendar
+   button's; above the field, or reaching the other way, where the window has no room. Without anchor positioning the
+   browser centres it on the screen. */
+@utility date-anchor {
+  anchor-name: --date-field;
+}
+
+/* A company picker's list (components/company-picker.tsx), a popover over the dialog's edges: under the field and as
+   wide as it (company-anchor, set on the field while its list is open), above it where the window has no room below.
+   Without anchor positioning the browser centres it on the screen, at most 20rem wide. */
+@utility company-anchor {
+  anchor-name: --company-field;
+}
+
+@utility company-list {
+  width: min(20rem, calc(100vw - 2rem));
+  @supports (anchor-name: --company-field) {
+    position-anchor: --company-field;
+    inset: auto;
+    top: anchor(bottom);
+    left: anchor(left);
+    width: anchor-size(width);
+    margin: 0.25rem 0;
+    position-try-fallbacks: flip-block;
+  }
+}
+
+/* A contractor's Trades drop-down (contractors/contractor-dialog.tsx): a popover under its field (trades-field), as wide
+   as it; above it where the window has no room below. Without anchor positioning the browser centres it. */
+@utility trades-field {
+  anchor-name: --trades-field;
+}
+
+@utility trades-list {
+  width: min(36rem, calc(100vw - 2rem));
+  @supports (anchor-name: --trades-field) {
+    position-anchor: --trades-field;
+    inset: auto;
+    top: anchor(bottom);
+    left: anchor(left);
+    width: anchor-size(width);
+    margin: 0.25rem 0;
+    position-try-fallbacks: flip-block;
+  }
+}
+
+/* The company drop-down's list (components/company-menu.tsx), a popover under its button (company-menu-anchor), its
+   left edge on the button's; above it where the window has no room below. Without anchor positioning the browser centres it. */
+@utility company-menu-anchor {
+  anchor-name: --company-menu;
+}
+
+@utility company-menu {
+  width: min(18rem, calc(100vw - 2rem));
+  @supports (anchor-name: --company-menu) {
+    position-anchor: --company-menu;
+    inset: auto;
+    top: anchor(bottom);
+    left: anchor(left);
+    margin: 0.25rem 0;
+    position-try-fallbacks: flip-block;
+  }
+}
+
+/* The cost summary's + Add menu (components/add-menu.tsx), a popover under its button (add-menu-anchor), its right edge
+   on the button's; above it where the window has no room below. Without anchor positioning the browser centres it. */
+@utility add-menu-anchor {
+  anchor-name: --add-menu;
+}
+
+@utility add-menu {
+  width: 14rem;
+  @supports (anchor-name: --add-menu) {
+    position-anchor: --add-menu;
+    inset: auto;
+    top: anchor(bottom);
+    right: anchor(right);
+    margin: 0.25rem 0;
+    position-try-fallbacks: flip-block;
+  }
+}
+
+/* The Dashboard calendar's day popup (components/home-calendar.tsx): a sheet from the bottom on a phone; from sm a
+   popover next to the picked day (day-anchor, set on that day while it is picked), under it and reaching right, or
+   above it and reaching left where the window has no room. Without anchor positioning the browser centres it. */
+@utility day-anchor {
+  anchor-name: --calendar-day;
+}
+
+@utility day-popover {
+  max-height: min(32rem, calc(100dvh - 2rem));
+  @media (width < 40rem) {
+    inset: auto 0 0;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+  @media (width >= 40rem) {
+    width: 24rem;
+    @supports (anchor-name: --calendar-day) {
+      position-anchor: --calendar-day;
+      inset: auto;
+      margin: 0.5rem;
+      position-area: bottom span-right;
+      position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;
+    }
+  }
+}
+
+@utility photo-fit {
+  object-fit: cover;
+  object-position: var(--photo-x, 50%) var(--photo-y, 50%);
+  transform: scale(var(--photo-zoom, 1));
+  transform-origin: var(--photo-x, 50%) var(--photo-y, 50%);
+}
+
+@utility photo-x-* {
+  --photo-x: calc(--value(integer) * 1%);
+}
+
+@utility photo-y-* {
+  --photo-y: calc(--value(integer) * 1%);
+}
+
+@utility photo-zoom-* {
+  --photo-zoom: calc(--value(integer) / 100);
+}
+
+@utility date-calendar {
+  @supports (anchor-name: --date-field) {
+    position-anchor: --date-field;
+    inset: auto;
+    top: anchor(bottom);
+    right: anchor(right);
+    margin: 0.5rem 0;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+}
+
+body {
+  background: var(--canvas);
+  color: var(--ink);
+}
+
+/* Every scrollbar slim, in the app's colours (light and dark), on a clear track. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--faint) transparent;
+}
