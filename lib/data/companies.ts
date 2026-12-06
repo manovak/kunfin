@@ -126,3 +126,24 @@ export async function deleteCompany(actor: Actor, organizationId: string): Promi
     });
   return { oldLogo: before.logo_path };
 }
+
+// What Settings → Companies counts per company the actor can see: its properties (archived and extras too), its
+// company-wide reminders (no property) and its people's roles.
+export async function companiesOverview(actor: Actor) {
+  const ids = await companiesFor(actor, "view");
+  if (ids.length === 0) return { properties: [], reminders: [], roles: [] };
+  const [properties, reminders, roles] = await Promise.all([
+    db().selectFrom("property").select(["organization_id", "archived_at", "main_property_id"]).where("organization_id", "in", ids).execute(),
+    db().selectFrom("reminder").select("organization_id").where("property_id", "is", null).where("organization_id", "in", ids).execute(),
+    db().selectFrom("membership").select(["organization_id", "user_id", "role"]).where("organization_id", "in", ids).execute(),
+  ]);
+  return { properties: properties.map((p) => ({ ...p, archived_at: p.archived_at?.toISOString() ?? null })), reminders, roles };
+}
+
+// Where the actor's properties are (country, postal code, town), in all their companies: the suppliers directory's
+// countries and regions to show first.
+export async function propertyPlaces(actor: Actor): Promise<{ country: string; postal_code: string | null; city: string | null }[]> {
+  const ids = await companiesFor(actor, "view");
+  if (ids.length === 0) return [];
+  return db().selectFrom("property").select(["country", "postal_code", "city"]).where("organization_id", "in", ids).execute();
+}
