@@ -1,5 +1,6 @@
 import { cache } from "react";
-import type { Member } from "@/lib/auth";
+import { getActor, type Member } from "@/lib/auth";
+import { listSuppliers } from "@/lib/data/suppliers";
 import { companyChoices, type CompanyCategory, type CompanyPick } from "@/lib/companies";
 import { messages } from "@/lib/i18n";
 import type { Messages } from "@/lib/i18n/en";
@@ -70,12 +71,10 @@ export const getExpense = cache(async (propertyId: string, expenseId: string): P
   return data;
 });
 
-// The companies to pick "Paid to" from, by name.
+// The companies to pick "Paid to" from, by name (lib/data/suppliers.ts; none for someone signed out).
 export const listCompanies = cache(async (): Promise<Company[]> => {
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("company").select("*").order("name");
-  if (error) throw error;
-  return data;
+  const actor = await getActor();
+  return actor ? listSuppliers(actor) : [];
 });
 
 export type TenantBill = Tables<"tenant_bill">;
