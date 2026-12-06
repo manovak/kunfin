@@ -17,6 +17,8 @@ const files = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--
   .split("\0")
   .filter(Boolean);
 const migrations = files.filter((p) => /^supabase\/migrations\/.+\.sql$/.test(p)).sort();
+// The MySQL/MariaDB migrations (db/migrations), read for G1 as well: a table's columns are those of either.
+const dbMigrations = files.filter((p) => /^db\/migrations\/.+\.sql$/.test(p)).sort();
 const code = files.filter((p) => (/^(app|components|lib)\/.+\.tsx?$/.test(p) || p === "proxy.ts") && !p.endsWith(".test.ts"));
 
 // G1: every column of every table, replayed from the migrations in order.
@@ -36,6 +38,24 @@ for (const path of migrations) {
     for (const c of m[2].matchAll(/add column (?:if not exists )?(\w+)/g)) set.add(c[1]);
     for (const c of m[2].matchAll(/drop column (?:if exists )?(\w+)/g)) set.delete(c[1]);
     for (const c of m[2].matchAll(/rename column (\w+) to (\w+)/g)) if (set.delete(c[1])) set.add(c[2]);
+    columns.set(m[1], set);
+  }
+}
+for (const path of dbMigrations) {
+  const sql = read(path).replace(/--.*$/gm, "");
+  for (const m of sql.matchAll(/create table (?:if not exists )?(\w+)\s*\(([\s\S]*?)\n\)\s*engine/g)) {
+    const set = columns.get(m[1]) ?? new Set();
+    for (const line of m[2].split("\n")) {
+      const column = /^\s*`?([a-z_][a-z0-9_]*)`?\s+(varchar|char|text|longtext|json|int|integer|bigint|smallint|tinyint|decimal|boolean|date|datetime|timestamp)\b/.exec(line);
+      if (column) set.add(column[1]);
+    }
+    columns.set(m[1], set);
+  }
+  for (const m of sql.matchAll(/alter table (\w+)\s([\s\S]*?);/g)) {
+    const set = columns.get(m[1]) ?? new Set();
+    for (const c of m[2].matchAll(/add column (?:if not exists )?`?(\w+)`?/g)) set.add(c[1]);
+    for (const c of m[2].matchAll(/drop column (?:if exists )?`?(\w+)`?/g)) set.delete(c[1]);
+    for (const c of m[2].matchAll(/rename column `?(\w+)`? to `?(\w+)`?/g)) if (set.delete(c[1])) set.add(c[2]);
     columns.set(m[1], set);
   }
 }

@@ -18,7 +18,7 @@ import {
   signIn,
   signOut,
   tokenHash,
-  useSignInLink,
+  redeemSignInLink,
 } from "./auth.ts";
 
 // Sign-in on TEST_DATABASE_URL (skipped without it): logins are made here as the wizard and invites will make them.
@@ -126,8 +126,8 @@ test("sign-in link: works once, before it runs out, then the new password signs 
     .values({ id: randomUUID(), user_id: userId, token_hash: tokenHash(token), created_by: userId, expires_at: new Date(Date.now() + 3_600_000) })
     .execute();
   assert.equal((await openSignInLink(token))?.email, email);
-  assert.equal(await useSignInLink(token, "chosen from the link"), email);
-  assert.equal(await useSignInLink(token, "a second time"), null);
+  assert.equal(await redeemSignInLink(token, "chosen from the link"), email);
+  assert.equal(await redeemSignInLink(token, "a second time"), null);
   assert.equal((await signIn(device(), email, "chosen from the link")).result, "ok");
   const late = randomUUID();
   await db().insertInto("sign_in_link").values({ id: randomUUID(), user_id: userId, token_hash: tokenHash(late), created_by: userId, expires_at: new Date(Date.now() - 1000) }).execute();

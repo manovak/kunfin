@@ -22,6 +22,13 @@ Every field that holds, or may hold, data about a person. A new one is added her
 | `tenant.contact_cleared_at` | When a former tenant's phone, email and OIB were cleared (Settings → Backup & Export → Former tenants) | No (a date) | Shows "Contact details cleared" instead of empty fields, and the tenant is not offered for review again (owner-approved, 23.11.2026) |
 | `tenant.review_after` | The day a former tenant's contact details come up for review again, after Keep 1 more year | No (a date) | Empty: 3 years after their lease ended; kept only while still needed, such as an open dispute (owner-approved, 23.11.2026) |
 | `member.display_name` | An app user's name | Yes (members, not tenants) | Shown in the app |
+| `auth_user.name` | The same name, on the login (Better Auth needs one) | Yes (members, not tenants) | Kept equal to `member.display_name` (owner-approved, 6.12.2026) |
+| `auth_user.email` | The email someone signs in with | Yes (members, not tenants) | Their sign-in; changed in My account (owner-approved, 6.12.2026) |
+| `auth_user.email_verified` | Whether that email was confirmed | No (yes or no) | Better Auth's own; kunfin sends no email yet, so a login is made confirmed |
+| `auth_session.user_agent` | The browser and device of a sign-in | Yes, a little (which devices someone uses) | Shown under Where you're signed in, so a person can sign out a device they don't know (owner-approved, 6.12.2026); gone with the session |
+| `auth_session.ip_address` | Better Auth's place for an IP address | No: always empty (a check refuses anything else) | kunfin keeps no IP addresses (owner's decision, 6.12.2026) |
+| `auth_account.password` | A hash of the password (scrypt), never the password | Yes (members, not tenants) | Checks the password at sign-in (owner-approved, 6.12.2026) |
+| `app_setting.name` | The name of an app setting (auth_secret) | No | The secret that signs sign-in cookies, made on the first start |
 | `invitation.email` | The email someone is invited with | Yes | Their sign-in; kept until the invite is used, cancelled or runs out, removed 30 days later (owner-approved, 16.11.2026) |
 | `invitation.name` | The name an invite suggests | Yes | Prefilled when they join; removed with the invite |
 | `home_lease.landlord_name` | Who the owners rent their home from | Yes, when the landlord is a person | Names the home's rental agreement on Housing (owner-approved with the property-uses design, 30.10.2026) |

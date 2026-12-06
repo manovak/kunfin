@@ -103,6 +103,15 @@ export async function sessionFrom(headers: Headers): Promise<Session | null> {
   return { userId: found.user.id, email: found.user.email, token: found.session.token };
 }
 
+// The same, for proxy.ts on every request, with the cookies to send back: a visit moves the session's end on (once a
+// day), and the browser's cookie must move with it.
+export async function sessionWithCookies(headers: Headers): Promise<{ session: Session | null; setCookies: string[] }> {
+  const auth = await getAuth();
+  const found = await auth.api.getSession({ headers, returnHeaders: true });
+  const session = found.response ? { userId: found.response.user.id, email: found.response.user.email, token: found.response.session.token } : null;
+  return { session, setCookies: found.headers.getSetCookie() };
+}
+
 // Sign-in attempts, counted in this server's memory (no IP address, nothing stored): 5 wrong ones for an email, or 50
 // in all, within 15 minutes, and that email (or everyone) waits until the window ends. A right password clears its
 // email's count.
@@ -113,7 +122,7 @@ const LIMITS = Symbol.for("kunfin.signInAttempts");
 const attempts = ((globalThis as typeof globalThis & { [LIMITS]?: Map<string, number[]> })[LIMITS] ??= new Map());
 
 function recent(key: string, now: number) {
-  const list = (attempts.get(key) ?? []).filter((at) => now - at < WINDOW_MS);
+  const list = (attempts.get(key) ?? []).filter((at: number) => now - at < WINDOW_MS);
   attempts.set(key, list);
   return list;
 }
@@ -171,7 +180,7 @@ export async function signOut(headers: Headers): Promise<void> {
 // email and password. Returns the login's id, which their member row uses.
 export async function createLogin(login: { email: string; name: string; password: string }): Promise<string> {
   const context = await (await getAuth()).$context;
-  const user = await context.internalAdapter.createUser({ email: login.email.trim().toLowerCase(), name: login.name, emailVerified: true });
+  const user = await context.internalAdapter.createUser({ email: login.email.trim().toLowerCase(), name: login.name, emailVerified: true }, { method: "admin" });
   await context.internalAdapter.linkAccount({ userId: user.id, providerId: "credential", accountId: user.id, password: await context.password.hash(login.password) });
   return user.id;
 }
@@ -253,7 +262,7 @@ export async function openSignInLink(token: string): Promise<{ id: string; userI
 
 // Use a sign-in link: taken first (so it works once, even sent twice), then the new password is set and every device
 // signed out; if that fails the link is given back. Returns the email to sign in with, or null when the link is gone.
-export async function useSignInLink(token: string, password: string): Promise<string | null> {
+export async function redeemSignInLink(token: string, password: string): Promise<string | null> {
   const link = await openSignInLink(token);
   if (!link) return null;
   const taken = await db().updateTable("sign_in_link").set({ used_at: new Date() }).where("id", "=", link.id).where("used_at", "is", null).executeTakeFirst();

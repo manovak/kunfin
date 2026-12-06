@@ -7,7 +7,7 @@ import { messages } from "@/lib/i18n";
 import { formatDate, todayIso } from "@/lib/i18n/locale";
 import { listOrganizations, shownName } from "@/lib/organization";
 import { isRole } from "@/lib/roles";
-import { createClient } from "@/lib/supabase/server";
+import { myRoles } from "@/lib/data/me";
 import {
   cardClass,
   cardHeaderClass,
@@ -30,19 +30,13 @@ export const generateMetadata = titled((t) => t.settings.sections.account);
 export default async function AccountPage() {
   const member = await requireMember();
   const { settings: t, common } = messages(member.locale);
-  const supabase = await createClient();
-  const [sessions, all, mine] = await Promise.all([
-    listMySessions(),
-    listOrganizations(),
-    supabase.from("membership").select("organization_id, role").eq("user_id", member.id),
-  ]);
-  if (mine.error) throw mine.error;
+  const [sessions, all, mine] = await Promise.all([listMySessions(), listOrganizations(), myRoles({ userId: member.id })]);
   // Your role in each active company, A–Z ("Owner in Example Estate · Editor in Coastal Rentals"); an administrator's is
   // everything, everywhere. One kind of role keeps its own help line, several get one line for all.
   const roles = all
     .filter((o) => !o.archived_at)
     .flatMap((o) => {
-      const role = mine.data.find((m) => m.organization_id === o.id)?.role;
+      const role = mine.find((m) => m.organization_id === o.id)?.role;
       return isRole(role) ? [{ company: shownName(o) || "—", role }] : [];
     });
   const kinds = new Set(roles.map((r) => r.role));

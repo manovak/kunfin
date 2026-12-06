@@ -1,11 +1,11 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { signOut as endThisSession } from "@/lib/data/auth";
 
 // Sign out on this device only; the others stay signed in (Settings → My account can sign them out).
 export async function signOut() {
-  const supabase = await createClient();
-  await supabase.auth.signOut({ scope: "local" });
+  await endThisSession(await headers());
   redirect("/login");
 }
