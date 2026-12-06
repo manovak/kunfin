@@ -1,24 +1,25 @@
-import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { byName, companyPath, isBareCompanyPage, isSettingsPage, LAST_COMPANY_COOKIE, readAddress, SETTINGS_COMPANY_COOKIE } from "@/lib/addresses";
-import type { Database } from "@/lib/supabase/database.types";
-import { supabaseEnv } from "@/lib/supabase/env";
+import { sessionWithCookies } from "@/lib/data/auth";
+import { lastCompanyId, listCompanies, rememberCompany } from "@/lib/data/companies";
 
 const PUBLIC_PATHS = ["/login"];
 
 // The Content Security Policy, with a fresh nonce per request: only scripts that carry it run (Next.js adds it to its
-// own scripts; 'strict-dynamic' lets those load the rest). The browser talks to this site and Supabase only (uploads,
-// the document viewer, the backup, property photos). Styles stay 'unsafe-inline': a nonce there would block Next's own style tags.
-function contentSecurityPolicy(nonce: string, supabaseUrl: string) {
+// own scripts; 'strict-dynamic' lets those load the rest). The browser talks to this site only, and to Supabase while
+// the screens that still use it are moved (uploads, the document viewer, the backup, property photos; its address is
+// left out when it isn't set). Styles stay 'unsafe-inline': a nonce there would block Next's own style tags.
+function contentSecurityPolicy(nonce: string) {
   const dev = process.env.NODE_ENV === "development"; // React uses eval for debugging in development only
+  const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL ? ` ${new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).origin}` : "";
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' blob: data: ${supabaseUrl}`, // property photos come from a signed storage link
+    `img-src 'self' blob: data:${supabase}`, // property photos come from a signed storage link
     "font-src 'self'",
-    `connect-src 'self' ${supabaseUrl}`,
-    `frame-src 'self' ${supabaseUrl}`,
+    `connect-src 'self'${supabase}`,
+    `frame-src 'self'${supabase}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -26,18 +27,24 @@ function contentSecurityPolicy(nonce: string, supabaseUrl: string) {
   ].join("; ");
 }
 
-// Refreshes the login session on every request and sends signed-out visitors to /login; sets the CSP (see above).
-// Pages and actions still check access themselves (lib/auth.ts). Tells the page which company the address names
-// (x-company: its slug, x-property: the property's id; lib/organization.ts) and the address itself (x-path).
+// Checks the sign-in on every request (and moves a used session's end on) and sends signed-out visitors to /login;
+// sets the CSP (see above). Pages and actions still check access themselves (lib/auth.ts). Tells the page which company
+// the address names (x-company: its slug, x-property: the property's id; lib/organization.ts) and the address itself
+// (x-path).
 export async function proxy(request: NextRequest) {
-  const { url, key } = supabaseEnv();
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
-  const csp = contentSecurityPolicy(nonce, new URL(url).origin);
+  const csp = contentSecurityPolicy(nonce);
   const { pathname, search } = request.nextUrl;
   const address = readAddress(pathname); // /c/<slug>/… is the page at /… for that company (lib/addresses.ts)
-  // Next.js reads the nonce from the request's CSP header while rendering; rebuilt after the session cookies change.
+  const { session, setCookies } = await sessionWithCookies(request.headers);
+  // A moved-on session's cookie goes back with whatever this answers.
+  const withSession = (response: NextResponse) => {
+    setCookies.forEach((cookie) => response.headers.append("set-cookie", cookie));
+    return response;
+  };
   const forward = () => {
     const headers = new Headers(request.headers);
+    // Next.js reads the nonce from the request's CSP header while rendering.
     headers.set("Content-Security-Policy", csp);
     headers.delete("x-company");
     headers.delete("x-property");
@@ -49,38 +56,23 @@ export async function proxy(request: NextRequest) {
     target.pathname = address.page;
     return NextResponse.rewrite(target, { request: { headers } });
   };
-  let response = forward();
-  const supabase = createServerClient<Database>(url, key, {
-    cookies: {
-      getAll: () => request.cookies.getAll(),
-      setAll: (cookiesToSet, headers) => {
-        cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-        response = forward();
-        // httpOnly: no script can read the session (the browser never needs it: data comes from the server).
-        cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, { ...options, httpOnly: true }));
-        // No-cache headers, so a CDN never hands one person's session cookie to someone else.
-        Object.entries(headers).forEach(([name, value]) => response.headers.set(name, value));
-      },
-    },
-  });
 
-  const { data } = await supabase.auth.getClaims();
   // An invite link (/join/<secret>), a sign-in link (/reset/<secret>, a new password) and a calendar link
   // (/cal/<secret>.ics, read by calendar apps that can't sign in) open signed out: the page or route checks the secret.
-  const secretLink = ["/join/", "/reset/", "/cal/"].some((prefix) => request.nextUrl.pathname.startsWith(prefix));
-  if (!data?.claims && !PUBLIC_PATHS.includes(request.nextUrl.pathname) && !secretLink) {
+  const secretLink = ["/join/", "/reset/", "/cal/"].some((prefix) => pathname.startsWith(prefix));
+  if (!session && !PUBLIC_PATHS.includes(pathname) && !secretLink) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
     loginUrl.search = "";
     return NextResponse.redirect(loginUrl);
   }
+  const actor = session ? { userId: session.userId } : null;
   // A company's Settings link (/c/<slug>/settings/…) goes to Settings' one address, remembering the company it came
   // from ("‹ Back to <company>"; lib/organization.ts). A 307, so a form posted there by an older page still arrives.
-  if (data?.claims && address && "slug" in address && isSettingsPage(address.page)) {
+  if (actor && address && "slug" in address && isSettingsPage(address.page)) {
     const target = request.nextUrl.clone();
     target.pathname = address.page;
-    const moved = NextResponse.redirect(target);
-    response.cookies.getAll().forEach((cookie) => moved.cookies.set(cookie)); // a refreshed session goes along
+    const moved = withSession(NextResponse.redirect(target));
     moved.cookies.set(SETTINGS_COMPANY_COOKIE, address.slug, { path: "/", httpOnly: true, sameSite: "lax", secure: request.nextUrl.protocol === "https:" });
     return moved;
   }
@@ -88,31 +80,24 @@ export async function proxy(request: NextRequest) {
   // company you used last (member.last_company_id), else the first active one alphabetically, as a real redirect: a
   // server action's redirect is fetched in the background and follows only these (a page's own redirect there would
   // leave a blank page).
-  const userId = data?.claims?.sub;
-  if (userId && isBareCompanyPage(pathname)) {
-    const [{ data: companies }, { data: me }] = await Promise.all([
-      supabase.from("organization").select("id, name, slug").is("archived_at", null),
-      supabase.from("member").select("last_company_id").eq("user_id", userId).maybeSingle(),
-    ]);
-    const active = [...(companies ?? [])].sort(byName(process.env.ORG_NAME));
-    const first = active.find((c) => c.id === me?.last_company_id) ?? active[0];
+  if (actor && isBareCompanyPage(pathname)) {
+    const [companies, last] = await Promise.all([listCompanies(actor), lastCompanyId(actor)]);
+    const active = companies.filter((c) => !c.archived_at).sort(byName(process.env.ORG_NAME));
+    const first = active.find((c) => c.id === last) ?? active[0];
     if (first) {
       const target = request.nextUrl.clone();
       target.pathname = companyPath(first, pathname);
-      const moved = NextResponse.redirect(target);
-      response.cookies.getAll().forEach((cookie) => moved.cookies.set(cookie)); // a refreshed session goes along
-      return moved;
+      return withSession(NextResponse.redirect(target));
     }
   }
+  const response = withSession(forward());
   // Opening a company's page makes it the one you used last. Written only when it changes (the cookie remembers who
   // and which, so not every request writes), and never for a page the browser fetches ahead (the company rail's links).
   const prefetch = request.headers.has("next-router-prefetch") || /prefetch/i.test(request.headers.get("sec-purpose") ?? request.headers.get("purpose") ?? "");
-  if (userId && address && "slug" in address && !prefetch) {
-    const seen = `${userId}:${address.slug}`;
-    if (request.cookies.get(LAST_COMPANY_COOKIE)?.value !== seen) {
-      const { data: company } = await supabase.from("organization").select("id").eq("slug", address.slug).maybeSingle();
-      const saved = company && !(await supabase.from("member").update({ last_company_id: company.id }).eq("user_id", userId)).error;
-      if (saved) response.cookies.set(LAST_COMPANY_COOKIE, seen, { path: "/", httpOnly: true, sameSite: "lax", secure: request.nextUrl.protocol === "https:" });
+  if (actor && address && "slug" in address && !prefetch) {
+    const seen = `${actor.userId}:${address.slug}`;
+    if (request.cookies.get(LAST_COMPANY_COOKIE)?.value !== seen && (await rememberCompany(actor, address.slug))) {
+      response.cookies.set(LAST_COMPANY_COOKIE, seen, { path: "/", httpOnly: true, sameSite: "lax", secure: request.nextUrl.protocol === "https:" });
     }
   }
   response.headers.set("Content-Security-Policy", csp);

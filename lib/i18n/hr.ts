@@ -1229,6 +1229,7 @@ export const hr: Messages = {
     submit: "Prijavi se",
     missing: "Upiši e-poštu i lozinku.",
     invalid: "Pogrešna e-pošta ili lozinka.",
+    limited: "Previše pokušaja s ovom e-poštom. Pričekaj 15 minuta pa pokušaj ponovno.",
     passwordChanged: "Lozinka je promijenjena. Prijavi se novom lozinkom.",
     accountDeleted: "Tvoj račun je obrisan.",
   },
@@ -1954,7 +1955,7 @@ export const hr: Messages = {
       signedIn: "Prijava {date}",
       signOut: "Odjavi",
       signOutOthers: "Odjavi sve ostale uređaje",
-      note: "Ne prepoznaješ neki? Odjavi ga i promijeni lozinku. Uređaj odjavljen ovdje može ostati otvoren još do sat vremena.",
+      note: "Ne prepoznaješ neki? Odjavi ga i promijeni lozinku. Uređaj odjavljen ovdje odjavljen je odmah.",
     },
     timeZone: {
       title: "Vremenska zona",

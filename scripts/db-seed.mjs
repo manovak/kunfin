@@ -1,8 +1,9 @@
 // npm run db:seed: made-up data for trying kunfin on a local database (DATABASE_URL): one company, Example Estate,
 // with a rented apartment, its lease and tenant, a fixed cost, an expense and a reminder. Only on an empty database:
 // it refuses when a company exists. Never real people, addresses or numbers (CONSTRAINTS.md G3).
-// The person (Ana Horvat) has no login until sign-in arrives (docs/hosting-move.md, PR 3).
+// Sign in as its administrator, Ana Horvat: ana@example.com, password example-password (a local database only).
 import { randomUUID } from "node:crypto";
+import { createLogin } from "../lib/data/auth.ts";
 import { db } from "../lib/db/client.ts";
 import { migrate } from "../lib/db/migrate.ts";
 
@@ -15,7 +16,7 @@ try {
   if (existing) throw new Error("This database already has a company: the seed only fills an empty one.");
 
   const company = randomUUID();
-  const person = randomUUID();
+  const person = await createLogin({ email: "ana@example.com", name: "Ana Horvat", password: "example-password" });
   const flat = randomUUID();
   const lease = randomUUID();
   const hoa = randomUUID();
@@ -51,7 +52,7 @@ try {
       })
       .execute();
   });
-  console.log("Seeded Example Estate: 1 apartment, 1 lease, 1 tenant, 1 fixed cost, 1 expense, 1 reminder");
+  console.log("Seeded Example Estate: 1 apartment, 1 lease, 1 tenant, 1 fixed cost, 1 expense, 1 reminder. Sign in: ana@example.com / example-password");
 } finally {
   await kysely.destroy();
 }

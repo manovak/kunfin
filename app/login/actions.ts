@@ -1,10 +1,11 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { signIn as signInWithPassword } from "@/lib/data/auth";
 
 // email: what was typed, so a wrong password doesn't make you type it again.
-export type SignInState = { error?: "missing" | "invalid"; email?: string };
+export type SignInState = { error?: "missing" | "invalid" | "limited"; email?: string };
 
 export async function signIn(_state: SignInState, formData: FormData): Promise<SignInState> {
   const email = formData.get("email");
@@ -12,8 +13,8 @@ export async function signIn(_state: SignInState, formData: FormData): Promise<S
   if (typeof email !== "string" || typeof password !== "string" || !email.trim() || !password) {
     return { error: "missing", email: typeof email === "string" ? email : "" };
   }
-  const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-  if (error) return { error: "invalid", email };
+  // On success the session cookie is set here (lib/data/auth.ts).
+  const { result } = await signInWithPassword(await headers(), email, password);
+  if (result !== "ok") return { error: result, email };
   redirect("/");
 }

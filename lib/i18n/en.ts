@@ -1270,6 +1270,7 @@ export const en = {
     submit: "Sign in",
     missing: "Enter your email and password.",
     invalid: "Wrong email or password.",
+    limited: "Too many tries with this email. Wait 15 minutes, then try again.",
     passwordChanged: "Password changed. Sign in with your new password.",
     accountDeleted: "Your account was deleted.",
   },
@@ -2020,7 +2021,7 @@ export const en = {
       signedIn: "Signed in {date}",
       signOut: "Sign out",
       signOutOthers: "Sign out on all other devices",
-      note: "Don't recognise one? Sign it out and change your password. A device signed out here can stay open for up to an hour.",
+      note: "Don't recognise one? Sign it out and change your password. A device signed out here is signed out at once.",
     },
     timeZone: {
       title: "Time zone",
