@@ -20,14 +20,7 @@ const nextConfig: NextConfig = {
   // Manage became Settings: an old bookmark lands on its properties.
   redirects: async () => [{ source: "/manage", destination: "/settings/properties", permanent: false }],
   // No cacheComponents: every page here is per-user and private, so nothing should be cached across requests.
-  turbopack: {
-    rules: {
-      "*.css": {
-        loaders: ["@tailwindcss/turbopack"],
-        as: "*.css",
-      },
-    },
-  },
+  // Tailwind comes in through postcss.config.mjs.
 };
 
 export default nextConfig;
