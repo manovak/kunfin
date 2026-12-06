@@ -154,3 +154,38 @@ export async function saveContacts(actor: Actor, companyId: string, contacts: Co
       }
     });
 }
+
+// How many records use each supplier (fixed costs, expenses, jobs, providers), in the companies the actor can see:
+// Settings → Suppliers' counts (one in use can't be removed).
+export async function supplierUses(actor: Actor): Promise<Map<string, number>> {
+  const visible = await companiesFor(actor, "view");
+  const uses = new Map<string, number>();
+  if (visible.length === 0) return uses;
+  const add = (rows: { company_id: string | null }[]) => {
+    for (const { company_id } of rows) if (company_id) uses.set(company_id, (uses.get(company_id) ?? 0) + 1);
+  };
+  const viaProperty = (table: "contract" | "expense" | "maintenance") =>
+    db()
+      .selectFrom(table)
+      .innerJoin("property", "property.id", `${table}.property_id`)
+      .select(`${table}.company_id as company_id`)
+      .where(`${table}.company_id`, "is not", null)
+      .where("property.organization_id", "in", visible)
+      .execute();
+  const [contracts, expenses, jobs, providers] = await Promise.all([
+    viaProperty("contract"),
+    viaProperty("expense"),
+    viaProperty("maintenance"),
+    db()
+      .selectFrom("provider")
+      .leftJoin("utility", "utility.id", "provider.utility_id")
+      .leftJoin("contract", "contract.id", "provider.contract_id")
+      .innerJoin("property", (join) => join.on((eb) => eb.or([eb("property.id", "=", eb.ref("utility.property_id")), eb("property.id", "=", eb.ref("contract.property_id"))])))
+      .select("provider.company_id as company_id")
+      .where("provider.company_id", "is not", null)
+      .where("property.organization_id", "in", visible)
+      .execute(),
+  ]);
+  for (const rows of [contracts, expenses, jobs, providers]) add(rows);
+  return uses;
+}

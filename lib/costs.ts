@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { getActor, type Member } from "@/lib/auth";
-import { listSuppliers } from "@/lib/data/suppliers";
+import { listSuppliers, supplierUses } from "@/lib/data/suppliers";
 import { companyChoices, type CompanyCategory, type CompanyPick } from "@/lib/companies";
 import { messages } from "@/lib/i18n";
 import type { Messages } from "@/lib/i18n/en";
@@ -192,17 +192,6 @@ export const getPropertyCompanyIds = cache(async (propertyId: string): Promise<S
 
 // How many records use each company, for the list in Settings → Suppliers (a company in use cannot be removed).
 export const listCompanyUses = cache(async (): Promise<Map<string, number>> => {
-  const supabase = await createClient();
-  const results = await Promise.all([
-    supabase.from("contract").select("company_id").not("company_id", "is", null),
-    supabase.from("expense").select("company_id").not("company_id", "is", null),
-    supabase.from("maintenance").select("company_id").not("company_id", "is", null),
-    supabase.from("provider").select("company_id").not("company_id", "is", null),
-  ]);
-  const uses = new Map<string, number>();
-  for (const { data, error } of results) {
-    if (error) throw error;
-    for (const { company_id } of data) if (company_id) uses.set(company_id, (uses.get(company_id) ?? 0) + 1);
-  }
-  return uses;
+  const actor = await getActor();
+  return actor ? supplierUses(actor) : new Map();
 });
