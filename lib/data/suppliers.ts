@@ -147,10 +147,13 @@ export async function saveContacts(actor: Actor, companyId: string, contacts: Co
       if (keep.length) gone = gone.where("id", "not in", keep);
       await gone.execute();
       await tx.updateTable("company_contact").set({ is_main: false }).where("company_id", "=", companyId).execute();
+      // New contacts are a millisecond apart, in the Edit's order: the list is ordered by when each was added, and
+      // contacts saved in the same moment would otherwise come back in any order.
+      const now = Date.now();
       for (const [i, c] of contacts.entries()) {
         const values = { name: c.name, role: c.role, phone: c.phone, email: c.email, is_main: i === main };
         if (c.id) await tx.updateTable("company_contact").set(values).where("id", "=", c.id).where("company_id", "=", companyId).execute();
-        else await tx.insertInto("company_contact").values({ ...values, id: randomUUID(), company_id: companyId }).execute();
+        else await tx.insertInto("company_contact").values({ ...values, id: randomUUID(), company_id: companyId, created_at: new Date(now + i) }).execute();
       }
     });
 }
