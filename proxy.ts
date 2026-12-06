@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { byName, companyPath, isBareCompanyPage, isSettingsPage, LAST_COMPANY_COOKIE, readAddress, SETTINGS_COMPANY_COOKIE } from "@/lib/addresses";
 import { sessionWithCookies } from "@/lib/data/auth";
 import { lastCompanyId, listCompanies, rememberCompany } from "@/lib/data/companies";
+import { isSetUp } from "@/lib/data/setup";
 
 const PUBLIC_PATHS = ["/login"];
 
@@ -36,6 +37,21 @@ export async function proxy(request: NextRequest) {
   const csp = contentSecurityPolicy(nonce);
   const { pathname, search } = request.nextUrl;
   const address = readAddress(pathname); // /c/<slug>/… is the page at /… for that company (lib/addresses.ts)
+  // A new copy (no administrator yet, or no database) has one page, the setup wizard (app/setup): every address goes
+  // there, before any sign-in is asked for.
+  if (!(await isSetUp())) {
+    if (pathname !== "/setup") {
+      const setup = request.nextUrl.clone();
+      setup.pathname = "/setup";
+      setup.search = "";
+      return NextResponse.redirect(setup);
+    }
+    const headers = new Headers(request.headers);
+    headers.set("Content-Security-Policy", csp);
+    const response = NextResponse.next({ request: { headers } });
+    response.headers.set("Content-Security-Policy", csp);
+    return response;
+  }
   const { session, setCookies } = await sessionWithCookies(request.headers);
   // A moved-on session's cookie goes back with whatever this answers.
   const withSession = (response: NextResponse) => {

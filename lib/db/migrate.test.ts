@@ -4,28 +4,12 @@ import { after, before, test } from "node:test";
 import { createConnection, type RowDataPacket } from "mysql2/promise";
 import { createDb } from "./client.ts";
 import { migrate } from "./migrate.ts";
+import { emptyTestDatabase } from "./test-database.ts";
 
 // The database tests run on TEST_DATABASE_URL (.env.local; docs/hosting-move.md, section 6) and are skipped without
-// it. They empty that database first, so it must be one made for tests: its name ends in _test.
+// it. They empty that database first (lib/db/test-database.ts), so it must be one made for tests: its name ends in _test.
 const url = process.env.TEST_DATABASE_URL;
 const skip = !url ? "TEST_DATABASE_URL is not set" : false;
-
-async function emptyTestDatabase(target: string) {
-  const conn = await createConnection({ uri: target, multipleStatements: true });
-  try {
-    const [[{ name }]] = await conn.query<RowDataPacket[]>("select database() as name");
-    if (!String(name).endsWith("_test")) throw new Error(`Refusing to empty ${name}: a test database's name ends in _test`);
-    const [rows] = await conn.query<RowDataPacket[]>(
-      "select table_name as name, table_type as type from information_schema.tables where table_schema = database()",
-    );
-    const views = rows.filter((row) => row.type === "VIEW").map((row) => `\`${row.name}\``);
-    const tables = rows.filter((row) => row.type !== "VIEW").map((row) => `\`${row.name}\``);
-    if (views.length) await conn.query(`drop view ${views.join(", ")}`);
-    if (tables.length) await conn.query(`set foreign_key_checks = 0; drop table ${tables.join(", ")}; set foreign_key_checks = 1`);
-  } finally {
-    await conn.end();
-  }
-}
 
 async function count(target: string, sql: string) {
   const conn = await createConnection(target);

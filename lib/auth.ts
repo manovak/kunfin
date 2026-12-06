@@ -5,6 +5,7 @@ import { allows, roleIn as companyRole, type Actor } from "@/lib/data/access";
 import { listSessions, sessionFrom } from "@/lib/data/auth";
 import { ownedCompanyIds } from "@/lib/data/companies";
 import { memberRow, reach } from "@/lib/data/me";
+import { isSetUp } from "@/lib/data/setup";
 import { isCurrency, type Currency } from "@/lib/currency";
 import { isLocale, setTimeZone, type Locale } from "@/lib/i18n/locale";
 import { getOrganization } from "@/lib/organization";
@@ -29,8 +30,10 @@ export type Member = {
 };
 
 // The signed-in person from this request's session cookie (lib/data/auth.ts), or null. token: this device's session.
+// No one before setup is done (no database yet, or no administrator), so the setup wizard's pages render without one.
 // Cached for the current request.
 export const getSession = cache(async (): Promise<{ id: string; email: string; token: string } | null> => {
+  if (!(await isSetUp())) return null;
   const session = await sessionFrom(await headers());
   return session ? { id: session.userId, email: session.email, token: session.token } : null;
 });
