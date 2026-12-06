@@ -12,7 +12,7 @@
     "start": "next start",
     "lint": "eslint -c eslint.constraints.mjs",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "node --env-file-if-exists=.env.local --test \"lib/**/*.test.ts\"",
+    "test": "node --env-file-if-exists=.env.local --test --test-concurrency=1 \"lib/**/*.test.ts\"",
     "lint:constraints": "eslint -c eslint.constraints.mjs",
     "check:constraints": "node scripts/check-constraints.mjs",
     "check": "npm run typecheck && npm run lint:constraints && npm test && npm run check:constraints",

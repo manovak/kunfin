@@ -15,6 +15,11 @@ const inStrings = (pattern) => [
   { selector: `TemplateElement[value.raw=/${pattern}/]`, message: TOKENS_ONLY },
 ];
 const ONE_FONT = "Design system (CONSTRAINTS.md D4): one font, IBM Plex Sans, loaded in app/layout.tsx.";
+const FONTS = ["next/font/google", "next/font/local"].map((name) => ({ name, message: ONE_FONT }));
+// Access (docs/security.md): the database is reached only through lib/data/, whose functions check the signed-in
+// person's role for each row's company. Its client and drivers are imported nowhere else.
+const ONE_DOOR = "Access (docs/security.md): read and write data through a function in lib/data/, which checks the person's role.";
+const DATABASE = [{ regex: "(^|/)db/client(\\.ts)?$", message: ONE_DOOR }, { group: ["kysely", "kysely/*", "mysql2", "mysql2/*"], message: ONE_DOOR }];
 // Accessibility (A1): the jsx-a11y plugin that eslint.config.mjs already loads (with eslint-config-next), all of its
 // strict rules instead of the few Next.js turns on.
 const jsxA11y = base.find((config) => config.plugins?.["jsx-a11y"])?.plugins["jsx-a11y"];
@@ -31,9 +36,10 @@ export default defineConfig([
       // Design system (D1, D3, D4).
       "no-restricted-syntax": ["error", ...inStrings(RAW_COLOUR), ...inStrings(PALETTE)],
       "react/forbid-dom-props": ["error", { forbid: [{ propName: "style", message: "Design system (CONSTRAINTS.md D3): use token classes, not inline styles." }] }],
-      "no-restricted-imports": ["error", { paths: ["next/font/google", "next/font/local"].map((name) => ({ name, message: ONE_FONT })) }],
+      "no-restricted-imports": ["error", { paths: FONTS, patterns: DATABASE }],
     },
   },
-  { files: ["app/layout.tsx"], rules: { "no-restricted-imports": "off" } },
+  { files: ["app/layout.tsx"], rules: { "no-restricted-imports": ["error", { patterns: DATABASE }] } },
+  { files: ["lib/data/**/*.ts", "lib/db/**/*.ts"], rules: { "no-restricted-imports": ["error", { paths: FONTS }] } },
   { files: ["app/**/*.tsx", "components/**/*.tsx"], rules: jsxA11y.flatConfigs.strict.rules },
 ]);
