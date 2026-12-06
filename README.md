@@ -130,4 +130,4 @@ Some comfort with a terminal helps.
 
 ## License
 
-MIT. See [LICENSE](LICENSE). Copyright (c) 2026 Mario Novak.
+MIT. See [LICENSE](LICENSE). Copyright (c) 2026 Kunfin contributors.
