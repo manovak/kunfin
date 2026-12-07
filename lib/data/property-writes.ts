@@ -52,7 +52,7 @@ async function lockProperty(tx: Tx, actor: Actor, id: string) {
 
 // KU001, KU002, KU004, KU005 for one property's use history, as it is in this transaction. Each use runs from its day
 // until the next one's; the first also covers everything before it.
-async function checkUses(tx: Tx, propertyId: string): Promise<void> {
+export async function checkUses(tx: Tx, propertyId: string): Promise<void> {
   const property = await tx.selectFrom("property").select("type").where("id", "=", propertyId).executeTakeFirst();
   if (!property) return;
   const uses = await tx.selectFrom("property_use").select(["use", "valid_from"]).where("property_id", "=", propertyId).orderBy("valid_from").execute();

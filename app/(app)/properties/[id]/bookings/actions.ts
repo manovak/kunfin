@@ -5,7 +5,8 @@ import { requireEditor } from "@/lib/auth";
 import { getBookings } from "@/lib/bookings";
 import { todayIso } from "@/lib/i18n/locale";
 import { getProperty, getPropertyUses } from "@/lib/properties";
-import { createClient } from "@/lib/supabase/server";
+import { Refused } from "@/lib/data/access";
+import * as writes from "@/lib/data/lease-writes";
 import { bookingConflicts, propertyUseOn, shortTermAhead } from "@/lib/uses";
 import { bookingOverlap, parseBooking, parseCancelBooking, type BookingError } from "@/lib/validate";
 
@@ -28,12 +29,12 @@ const typed = (formData: FormData, fields: string[]) => ({
 // Owners only (the database refuses co-owners too); an archived property stays as it was; and only while it is a
 // short-term rental today, or will be (its bookings come in early; its earlier ones are read-only).
 async function openRental(propertyId: string) {
-  await requireEditor();
+  const actor = { userId: (await requireEditor()).id };
   const property = await getProperty(propertyId);
   if (!property || property.archived_at !== null) return null;
   const uses = await getPropertyUses(property.id);
   const open = propertyUseOn(uses, todayIso()) === "short_term" || shortTermAhead(uses, todayIso()) !== null;
-  return open ? { property, uses, bookings: await getBookings(property.id) } : null;
+  return open ? { actor, property, uses, bookings: await getBookings(property.id) } : null;
 }
 
 // The tab shows the change and the dialog closes.
@@ -55,7 +56,7 @@ async function save(propertyId: string, bookingId: string | null, formData: Form
   if (!parsed.ok) return { errors: parsed.errors, ...state };
   const stay = {
     ...parsed.value,
-    ...(parsed.value.guest_name === null && !saved_?.name_removed_at ? { name_removed_at: new Date().toISOString() } : {}),
+    ...(parsed.value.guest_name === null && !saved_?.name_removed_at ? { name_removed_at: new Date() } : {}),
     ...(saved_?.cancelled_at ? { tourist_tax_cents: null } : {}),
   };
   if (!saved_?.cancelled_at) {
@@ -63,13 +64,15 @@ async function save(propertyId: string, bookingId: string | null, formData: Form
     if (clash) return { errors: { checkIn: "overlap" }, clash: { from: clash.check_in, to: clash.check_out }, ...state };
     if (bookingConflicts(rental.uses, [{ id: "new", ...stay }], todayIso()).length > 0) return { errors: { checkIn: "notShortTerm" }, ...state };
   }
-  const supabase = await createClient();
-  const { error } = saved_
-    ? await supabase.from("booking").update(stay).eq("id", saved_.id)
-    : await supabase.from("booking").insert({ property_id: rental.property.id, ...stay });
-  if (error?.code === "23P01") return { errors: { checkIn: "overlap" }, ...state }; // added meanwhile in another tab
-  if (error?.code === "KU004") return { errors: { checkIn: "notShortTerm" }, ...state };
-  return error ? { failed: true, ...state } : saved();
+  try {
+    await writes.saveBooking(rental.actor, rental.property.id, saved_?.id ?? null, stay);
+  } catch (error) {
+    const code = error instanceof Refused ? error.code : null;
+    if (code === "overlap") return { errors: { checkIn: "overlap" }, ...state }; // added meanwhile in another tab
+    if (code === "KU004") return { errors: { checkIn: "notShortTerm" }, ...state };
+    return { failed: true, ...state };
+  }
+  return saved();
 }
 
 export async function addBooking(propertyId: string, _state: BookingFormState, formData: FormData): Promise<BookingFormState> {
@@ -86,23 +89,18 @@ export async function cancelBooking(propertyId: string, bookingId: string, _stat
   const state = typed(formData, ["payout"]);
   const rental = await openRental(propertyId);
   const booking = rental?.bookings.find((b) => b.id === bookingId);
-  if (!booking || booking.cancelled_at) return { failed: true, ...state };
+  if (!rental || !booking || booking.cancelled_at) return { failed: true, ...state };
   const parsed = parseCancelBooking(formData);
   if (!parsed.ok) return { errors: parsed.errors, ...state };
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from("booking")
-    .update({ cancelled_at: new Date().toISOString(), payout_cents: parsed.value.payout_cents, tourist_tax_cents: null })
-    .eq("id", booking.id);
-  return error ? { failed: true, ...state } : saved();
+  const payout = parsed.value.payout_cents;
+  const cancelled = await writes.cancelBooking(rental.actor, rental.property.id, booking.id, payout).then(() => true, () => false);
+  return cancelled ? saved() : { failed: true, ...state };
 }
 
 // For a booking added by mistake (a guest's cancellation is kept with cancelBooking instead).
 export async function removeBooking(propertyId: string, bookingId: string) {
   const rental = await openRental(propertyId);
   if (!rental?.bookings.some((b) => b.id === bookingId)) return;
-  const supabase = await createClient();
-  const { error } = await supabase.from("booking").delete().eq("id", bookingId).eq("property_id", rental.property.id);
-  if (error) throw error;
+  await writes.removeBooking(rental.actor, rental.property.id, bookingId);
   revalidatePath("/", "layout");
 }
