@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { tenantNames } from "@/lib/attention";
 import { requireOwnerOf } from "@/lib/auth";
 import { getBookings } from "@/lib/bookings";
+import { Refused } from "@/lib/data/access";
+import * as writes from "@/lib/data/property-writes";
 import { DOCUMENT_BUCKET } from "@/lib/documents";
 import { agreementSettled, getHomeLease } from "@/lib/housing";
 import { EXTRA_KINDS, extraDocumentPath, extraNumbers, extrasOf, extrasToSave, linkDateError, movingDocuments, parseExtras, type ExtraField } from "@/lib/extras";
@@ -71,16 +73,22 @@ export async function saveProperty(_state: PropertyFormState, formData: FormData
   // A use its type offers (usesFor); one without (none of its type's picked) is told so under Type too.
   const use = formData.get("use");
   if (!isUse(use) || !usesAllowed(parsed.value.type, [use])) return { errors: { type: "useNotForType" }, values };
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("create_property", {
-    p_property: { ...parsed.value, id, organization_id: organizationId },
-    p_use: use,
-    p_extras: extrasToSave(extras.value, extraWords(member.locale)),
-  });
+  const error = await attempt(() => writes.createProperty({ userId: member.id }, organizationId, id, parsed.value, use, extrasToSave(extras.value, extraWords(member.locale))));
   const refused = refusal(error);
-  if (refused || !data) return { ...(refused ?? { failed: true }), values };
+  if (refused) return { ...refused, values };
   revalidatePath("/", "layout");
-  redirect(`/properties/${data}`); // the new property opens its page
+  redirect(`/properties/${id}`); // the new property opens its page
+}
+
+// A change through lib/data/property-writes.ts: null once saved, else the code of the rule that refused it (Refused),
+// none for anything else.
+async function attempt(change: () => Promise<unknown>): Promise<{ code?: string } | null> {
+  try {
+    await change();
+    return null;
+  } catch (error) {
+    return error instanceof Refused ? { code: error.code } : {};
+  }
 }
 
 // "Belongs to a property" (the wizard's Garage or parking and Storage cards, and + Add extra): how many of one kind
@@ -97,11 +105,9 @@ export async function addExtras(mainId: string, _state: PropertyFormState, formD
   const extras = parseExtras((name) => formData.get(name), [kind]);
   if (Object.keys(extras.errors).length > 0) return { errors: extras.errors };
   if (extras.value.length === 0) return { failed: true }; // the wizard counts from 1
-  const supabase = await createClient();
   // Numbered on from the highest of the extras it has, archived ones too, so a name never comes back ("Garage" → "Garage 2").
   const from = extraNumbers(extrasOf(await listExtras(main.organization_id), main.id), EXTRA_WORDS);
-  const { error } = await supabase.rpc("add_extras", { p_main: main.id, p_extras: extrasToSave(extras.value, extraWords(member.locale), from) });
-  if (error) return { failed: true };
+  if (await attempt(() => writes.addExtras({ userId: member.id }, main.id, extrasToSave(extras.value, extraWords(member.locale), from)))) return { failed: true };
   revalidatePath("/", "layout");
   if (formData.get("stay") === "1") return { done: true };
   redirect(`/properties/${main.id}`);
@@ -127,11 +133,11 @@ export async function unlinkExtra(extraId: string, _state: PropertyFormState, fo
   const dateError = linkDateError(await getPropertyLinks(extra.id), on, todayIso());
   const parsed = parseUnlink(form);
   if (dateError || !parsed.ok) return { errors: { ...(parsed.ok ? {} : parsed.errors), ...(dateError && { on: dateError }) }, values };
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("unlink_extra", { p_extra: extra.id, p_on: on, p_use: parsed.value.use, p_address: parsed.value.address });
+  const actor = { userId: member.id };
+  const error = await attempt(() => writes.unlinkExtra(actor, extra.id, on, parsed.value.use, parsed.value.address));
   if (error) return linkSaved(error, values);
   const main = extra.main_property_id;
-  const stayed = await moveExtraDocuments(main, extra.id);
+  const stayed = await moveExtraDocuments(actor, main, extra.id);
   if (stayed === 0) return linkSaved(null, values);
   revalidatePath("/", "layout");
   const notice = { error: "documentsStayed", ...(stayed > 0 && { n: String(stayed) }), at: main };
@@ -146,19 +152,16 @@ export async function unlinkExtra(extraId: string, _state: PropertyFormState, fo
 // fails, removes the copy made for it, and leaves it and the rest on the main property, still marked with the extra.
 // A record never points at a missing file; an old file whose removal fails is left over, named by no record.
 // Returns how many stayed (-1: they couldn't be listed).
-async function moveExtraDocuments(mainId: string, extraId: string): Promise<number> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("document")
-    .select("id, path, property_id, extra_id, contract_id, maintenance_id, lease_id, expense_id, utility_id")
-    .eq("property_id", mainId)
-    .eq("extra_id", extraId);
-  if (error) return -1;
-  const documents = movingDocuments(data, mainId, extraId);
+async function moveExtraDocuments(actor: { userId: string }, mainId: string, extraId: string): Promise<number> {
+  const listed = await writes.extraDocuments(actor, mainId, extraId).catch(() => null);
+  if (!listed) return -1;
+  const documents = movingDocuments(listed, mainId, extraId);
+  if (documents.length === 0) return 0;
+  const supabase = await createClient(); // the files themselves
   for (const [i, document] of documents.entries()) {
     const to = extraDocumentPath(document.path, extraId);
     if (!to || (await supabase.storage.from(DOCUMENT_BUCKET).copy(document.path, to)).error) return documents.length - i;
-    if ((await supabase.rpc("move_extra_document", { p_document: document.id, p_path: to })).error) {
+    if (await attempt(() => writes.moveExtraDocument(actor, document.id, to))) {
       await supabase.storage.from(DOCUMENT_BUCKET).remove([to]);
       return documents.length - i;
     }
@@ -173,15 +176,13 @@ async function moveExtraDocuments(mainId: string, extraId: string): Promise<numb
 export async function endExtra(extraId: string, _state: PropertyFormState, form: FormData): Promise<PropertyFormState> {
   const extra = await getProperty(extraId);
   if (!extra || !extra.main_property_id || extra.archived_at) return { failed: true };
-  await requireOwnerOf(extra.organization_id);
+  const member = await requireOwnerOf(extra.organization_id);
   const values = typedValues(form, LINK_FIELDS);
   const on = values.on.trim();
   const dateError = linkDateError(await getPropertyLinks(extra.id), on, todayIso());
   const price = extra.ownership === "rent" ? ({ ok: true, value: null } as const) : parseSalePrice(form.get("salePrice"));
   if (dateError || !price.ok) return { errors: { ...(dateError && { on: dateError }), ...(!price.ok && { salePrice: price.error }) }, values };
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("end_extra", { p_extra: extra.id, p_on: on, p_price_cents: price.value ?? undefined });
-  return linkSaved(error, values);
+  return linkSaved(await attempt(() => writes.endExtra({ userId: member.id }, extra.id, on, price.value)), values);
 }
 
 // Link one you have (the main property's Extras window): a garage, parking spot or storage of the company, on its own
@@ -191,15 +192,13 @@ export async function endExtra(extraId: string, _state: PropertyFormState, form:
 export async function linkExtra(mainId: string, _state: PropertyFormState, form: FormData): Promise<PropertyFormState> {
   const main = await getProperty(mainId);
   if (!main || main.main_property_id || main.archived_at || !isMainType(main.type)) return { failed: true };
-  await requireOwnerOf(main.organization_id);
+  const member = await requireOwnerOf(main.organization_id);
   const values = typedValues(form, LINK_FIELDS);
   const extra = await getProperty(values.extraId); // null for an id that is no UUID
   const on = values.on.trim();
   const dateError = extra && linkDateError(await getPropertyLinks(extra.id), on, todayIso());
   if (!extra || dateError) return { errors: { ...(!extra && { extraId: "required" }), ...(dateError && { on: dateError }) }, values };
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("link_extra", { p_extra: extra.id, p_main: main.id, p_on: on });
-  return linkSaved(error, values);
+  return linkSaved(await attempt(() => writes.linkExtra({ userId: member.id }, extra.id, main.id, on)), values);
 }
 
 // After Unlink, Sold or Link one you have: done, or the database's refusal on the day. KU010: after the company's
@@ -219,15 +218,13 @@ function linkSaved(error: { code?: string } | null, values: PropertyFormState["v
 export async function savePropertyPhoto(propertyId: string, _state: PropertyFormState, form: FormData): Promise<PropertyFormState> {
   const saved = await getProperty(propertyId);
   if (!saved) return { failed: true };
-  await requireOwnerOf(saved.organization_id);
+  const member = await requireOwnerOf(saved.organization_id);
   const photo = String(form.get("photo") ?? "keep");
   if (photo !== "keep" && photo !== "" && !isPhotoPath(propertyId, photo)) return { failed: true };
   const row = photo === "keep" ? placeOf(form) : { ...placeOf(form), photo_path: photo || null };
-  const supabase = await createClient();
-  const { error } = await supabase.from("property").update(row).eq("id", propertyId);
-  if (error) return { failed: true };
+  if (await attempt(() => writes.updateProperty({ userId: member.id }, propertyId, row))) return { failed: true };
   // A replaced or removed photo's file goes too.
-  if (photo !== "keep" && saved.photo_path && saved.photo_path !== photo) await supabase.storage.from(DOCUMENT_BUCKET).remove([saved.photo_path]);
+  if (photo !== "keep" && saved.photo_path && saved.photo_path !== photo) await (await createClient()).storage.from(DOCUMENT_BUCKET).remove([saved.photo_path]);
   revalidatePath("/", "layout");
   return { done: true };
 }
@@ -237,7 +234,7 @@ export async function savePropertyPhoto(propertyId: string, _state: PropertyForm
 // rental agreement in a rental. Nothing to do (null) when it is as saved; "saved" once saved.
 // The type goes with it (p_type), so a type and uses that only fit together (house as a primary home → garage of our
 // own use) pass the database's check (KU005) in one step.
-async function saveHistory(id: string, history: UsePeriod[], type: string): Promise<Pick<PropertyFormState, "conflict" | "errors" | "failed"> | "saved" | null> {
+async function saveHistory(actor: { userId: string }, id: string, history: UsePeriod[], type: string): Promise<Pick<PropertyFormState, "conflict" | "errors" | "failed"> | "saved" | null> {
   const saved = await getPropertyUses(id);
   if (JSON.stringify(saved) === JSON.stringify(history)) return null;
   const { current, upcoming, previous } = await getLeases(id);
@@ -254,9 +251,7 @@ async function saveHistory(id: string, history: UsePeriod[], type: string): Prom
   }
   const home = await getHomeLease(id);
   if (home && homeLeaseConflict(history, home)) return { conflict: { when: "home", names: home.landlord_name, start: home.start_date, end: home.end_date } };
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("save_property_uses", { p_property_id: id, p_uses: history, p_type: type });
-  return refusal(error) ?? "saved";
+  return refusal(await attempt(() => writes.saveUses(actor, id, history, type))) ?? "saved";
 }
 
 // One section of a property's Edit (lib/property-sections.ts), saved on its own: only its columns change. "what" saves
@@ -268,7 +263,8 @@ export async function savePropertySection(propertyId: string, section: Section, 
   // section comes from the browser (bound), so it is checked too: one of the type's sections (a berth has no land
   // register; an extra has its name, and no What or Where).
   if (!saved || !sectionsFor(saved.type as PropertyType, saved.main_property_id !== null).includes(section)) return { failed: true };
-  await requireOwnerOf(saved.organization_id);
+  const member = await requireOwnerOf(saved.organization_id);
+  const actor = { userId: member.id };
   const values = typedValues(form, FIELDS.filter((field) => form.has(field)));
   form.set("savedType", saved.type); // the type changes within the kind of the one saved, not of what the page sent
   const { value, errors } = parseSection(section, form, landRegisterOf(saved));
@@ -279,7 +275,7 @@ export async function savePropertySection(propertyId: string, section: Section, 
   if (history?.ok) {
     const type = String(value.type);
     if (!usesAllowed(type, history.value.map((period) => period.use))) return { errors: { type: "useNotForType" }, values };
-    const outcome = await saveHistory(propertyId, history.value, type);
+    const outcome = await saveHistory(actor, propertyId, history.value, type);
     // A changed history was saved with the type (save_property_uses' p_type): nothing else to write.
     if (outcome === "saved") {
       revalidatePath("/", "layout");
@@ -288,10 +284,8 @@ export async function savePropertySection(propertyId: string, section: Section, 
     if (outcome) return { ...outcome, values };
   }
   if (await mustMoveOutFirst(saved, value.ownership)) return { errors: { ownership: "moveOutFirst" }, values };
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("property").update(value).eq("id", propertyId).select("id").single();
-  const refused = refusal(error);
-  if (refused || !data) return { ...(refused ?? { failed: true }), values };
+  const refused = refusal(await attempt(() => writes.updateProperty(actor, propertyId, value)));
+  if (refused) return { ...refused, values };
   revalidatePath("/", "layout"); // the property's pages, Settings → Properties and the property menu
   return { done: true };
 }
@@ -319,13 +313,8 @@ function refusal(error: { code?: string } | null): Pick<PropertyFormState, "erro
 // Archiving hides a property; nothing is deleted, and restoring brings it back. A main property takes its extras along
 // (the database: property_archived): they are archived with it, and restoring it restores those archived with it.
 export async function setArchived(id: string, archived: boolean) {
-  await requireOwnerOf((await getProperty(id))?.organization_id);
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from("property")
-    .update({ archived_at: archived ? new Date().toISOString() : null })
-    .eq("id", id);
-  if (error) throw error;
+  const member = await requireOwnerOf((await getProperty(id))?.organization_id);
+  await writes.setArchived({ userId: member.id }, id, archived);
   revalidatePath("/", "layout");
 }
 
@@ -340,9 +329,7 @@ export async function moveProperty(id: string, _state: MoveState, formData: Form
   if (!property || !UUID.test(to) || to === property.organization_id) return { failed: true };
   const member = await requireOwnerOf(property.organization_id);
   if (!(await listOwnedOrganizations(member.id, member.isAdmin)).some((o) => o.id === to)) return { failed: true };
-  const supabase = await createClient();
-  const { error } = await supabase.from("property").update({ organization_id: to }).eq("id", id);
-  if (error) return { failed: true };
+  if (await attempt(() => writes.moveProperty({ userId: member.id }, id, to))) return { failed: true };
   revalidatePath("/", "layout");
   return { done: true };
 }
@@ -353,17 +340,16 @@ export async function moveProperty(id: string, _state: MoveState, formData: Form
 export async function deleteProperty(id: string) {
   const property = await getProperty(id);
   const member = await requireOwnerOf(property?.organization_id);
-  const supabase = await createClient();
-  const { error } = await supabase.from("property").delete().eq("id", id);
+  const error = await attempt(() => writes.deleteProperty({ userId: member.id }, id));
   // An extra added since the page offered Delete, or something recorded with an extra since (a row referring to it:
-  // 23503): Settings → Properties says why on the (main) property's row (docs/ui.md, A refused change:
+  // inUse): Settings → Properties says why on the (main) property's row (docs/ui.md, A refused change:
   // ?error=extras&at=<id>) instead of an error page.
   const extra = property?.main_property_id ?? null;
-  if (error && property && (extra ? error.code === "23503" : extrasOf(await listExtras(property.organization_id), id).length > 0)) {
+  if (error && property && (extra ? error.code === "inUse" : extrasOf(await listExtras(property.organization_id), id).length > 0)) {
     const slug = (await listOwnedOrganizations(member.id, member.isAdmin)).find((o) => o.id === property.organization_id)?.slug;
     redirect(`/settings/properties?${new URLSearchParams({ ...(slug ? { company: slug } : {}), error: extra ? "extraUsed" : "extras", at: extra ?? id })}`);
   }
-  if (error) throw error;
+  if (error) throw new Error(`The property wasn't deleted (${error.code ?? "failed"})`);
   revalidatePath("/", "layout");
 }
 
@@ -372,9 +358,7 @@ export async function deleteProperty(id: string) {
 export async function hideSetup(id: string) {
   const property = await getProperty(id);
   if (!property) return;
-  await requireOwnerOf(property.organization_id);
-  const supabase = await createClient();
-  const { error } = await supabase.from("property").update({ setup_hidden_at: new Date().toISOString() }).eq("id", id);
-  if (error) throw error;
+  const member = await requireOwnerOf(property.organization_id);
+  await writes.updateProperty({ userId: member.id }, id, { setup_hidden_at: new Date() });
   revalidatePath(`/properties/${id}`);
 }
