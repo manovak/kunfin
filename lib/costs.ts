@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { getActor, type Member } from "@/lib/auth";
+import { companiesUsedBy, costsOf, tenantBillOf, utilitiesOf } from "@/lib/data/costs";
 import { listSuppliers, supplierUses } from "@/lib/data/suppliers";
 import { companyChoices, type CompanyCategory, type CompanyPick } from "@/lib/companies";
 import { messages } from "@/lib/i18n";
@@ -7,7 +8,6 @@ import type { Messages } from "@/lib/i18n/en";
 import { formatMoney, type Locale } from "@/lib/i18n/locale";
 import { UUID } from "@/lib/properties";
 import { FREQUENCIES, UTILITY_KINDS } from "@/lib/validate";
-import { createClient } from "@/lib/supabase/server";
 import type { Tables } from "@/lib/supabase/database.types";
 import { canEdit } from "@/lib/roles";
 import { countryName, isCountry } from "@/lib/countries";
@@ -22,53 +22,22 @@ export type Provider = Tables<"provider"> & PaidTo;
 export type Contract = Tables<"contract"> & PaidTo & { contract_amount: ContractAmount[]; provider: Provider[] };
 export type Expense = Tables<"expense"> & PaidTo;
 
-const WITH_AMOUNTS = "*, company(name), contract_amount(*), provider(*, company(name))";
-const WITH_COMPANY = "*, company(name)";
-
-// A property's fixed costs (oldest first, amounts by month) and one-off costs (newest first).
-export const getCosts = cache(async (propertyId: string) => {
-  const supabase = await createClient();
-  const [contracts, expenses] = await Promise.all([
-    supabase
-      .from("contract")
-      .select(WITH_AMOUNTS)
-      .eq("property_id", propertyId)
-      .order("created_at")
-      .order("valid_from", { referencedTable: "contract_amount" })
-      .order("valid_from", { referencedTable: "provider" }),
-    supabase
-      .from("expense")
-      .select(WITH_COMPANY)
-      .eq("property_id", propertyId)
-      .order("spent_on", { ascending: false })
-      .order("created_at", { ascending: false }),
-  ]);
-  if (contracts.error) throw contracts.error;
-  if (expenses.error) throw expenses.error;
-  return { contracts: contracts.data, expenses: expenses.data };
+// A property's fixed costs (oldest first, amounts by month) and one-off costs (newest first), in the companies you can
+// see (lib/data/costs.ts).
+export const getCosts = cache(async (propertyId: string): Promise<{ contracts: Contract[]; expenses: Expense[] }> => {
+  const actor = await getActor();
+  return actor ? costsOf(actor, propertyId) : { contracts: [], expenses: [] };
 });
 
 export const getContract = cache(async (propertyId: string, contractId: string): Promise<Contract | null> => {
   if (!UUID.test(contractId)) return null; // a typo in the URL is "not found", not a database error
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("contract")
-    .select(WITH_AMOUNTS)
-    .eq("id", contractId)
-    .eq("property_id", propertyId)
-    .order("valid_from", { referencedTable: "contract_amount" })
-    .order("valid_from", { referencedTable: "provider" })
-    .maybeSingle();
-  if (error) throw error;
-  return data;
+  const actor = await getActor();
+  return actor ? ((await costsOf(actor, propertyId, contractId)).contracts[0] ?? null) : null;
 });
 
 export const getExpense = cache(async (propertyId: string, expenseId: string): Promise<Expense | null> => {
   if (!UUID.test(expenseId)) return null;
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("expense").select(WITH_COMPANY).eq("id", expenseId).eq("property_id", propertyId).maybeSingle();
-  if (error) throw error;
-  return data;
+  return (await getCosts(propertyId)).expenses.find((e) => e.id === expenseId) ?? null;
 });
 
 // The companies to pick "Paid to" from, by name (lib/data/suppliers.ts; none for someone signed out).
@@ -79,34 +48,16 @@ export const listCompanies = cache(async (): Promise<Company[]> => {
 
 export type TenantBill = Tables<"tenant_bill">;
 export type Utility = Tables<"utility"> & { tenant_bill: TenantBill[]; provider: Provider[] };
-const WITH_BILLS = "*, tenant_bill(*), provider(*, company(name))";
-
 // A property's utilities (paid by the tenant) with all their bills, by month; the page sorts them by type.
 export const getUtilities = cache(async (propertyId: string): Promise<Utility[]> => {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("utility")
-    .select(WITH_BILLS)
-    .eq("property_id", propertyId)
-    .order("created_at")
-    .order("month", { referencedTable: "tenant_bill" })
-    .order("valid_from", { referencedTable: "provider" });
-  if (error) throw error;
-  return data;
+  const actor = await getActor();
+  return actor ? utilitiesOf(actor, propertyId) : [];
 });
 
 export const getUtility = cache(async (propertyId: string, utilityId: string): Promise<Utility | null> => {
   if (!UUID.test(utilityId)) return null;
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("utility")
-    .select(WITH_BILLS)
-    .eq("id", utilityId)
-    .eq("property_id", propertyId)
-    .order("valid_from", { referencedTable: "provider" })
-    .maybeSingle();
-  if (error) throw error;
-  return data;
+  const actor = await getActor();
+  return actor ? ((await utilitiesOf(actor, propertyId, utilityId))[0] ?? null) : null;
 });
 
 // "Electricity", "Electricity · Grid" with its own name (optional for every type), or an Other's own name ("Heating").
@@ -120,15 +71,8 @@ export function utilityLabel(t: Messages["tenantBills"], utility: { kind: string
 // One bill, only if its utility belongs to this property.
 export const getTenantBill = cache(async (propertyId: string, billId: string) => {
   if (!UUID.test(billId)) return null;
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("tenant_bill")
-    .select("*, utility!inner(property_id, kind, name)")
-    .eq("id", billId)
-    .eq("utility.property_id", propertyId)
-    .maybeSingle();
-  if (error) throw error;
-  return data;
+  const actor = await getActor();
+  return actor ? tenantBillOf(actor, propertyId, billId) : null;
 });
 
 // "€50.00 per month", in the amount's currency (its property's)
@@ -172,22 +116,8 @@ const pickListFor = cache((country: string, postalCode: string | null, city: str
 // The companies this property already uses (its insurance, one-off costs, maintenance, and its utilities' and fixed
 // costs' providers), listed first when picking one.
 export const getPropertyCompanyIds = cache(async (propertyId: string): Promise<Set<string>> => {
-  const supabase = await createClient();
-  const results = await Promise.all([
-    supabase.from("contract").select("company_id").eq("property_id", propertyId).not("company_id", "is", null),
-    supabase.from("expense").select("company_id").eq("property_id", propertyId).not("company_id", "is", null),
-    supabase.from("maintenance").select("company_id").eq("property_id", propertyId).not("company_id", "is", null),
-  ]);
-  const used = new Set<string>();
-  for (const { data, error } of results) {
-    if (error) throw error;
-    for (const { company_id } of data) if (company_id) used.add(company_id);
-  }
-  // Its utilities' and fixed costs' providers over time.
-  const providers = await supabase.from("provider").select("company_id, utility(property_id), contract(property_id)").not("company_id", "is", null);
-  if (providers.error) throw providers.error;
-  for (const p of providers.data) if (p.company_id && (p.utility?.property_id === propertyId || p.contract?.property_id === propertyId)) used.add(p.company_id);
-  return used;
+  const actor = await getActor();
+  return actor ? companiesUsedBy(actor, propertyId) : new Set<string>();
 });
 
 // How many records use each company, for the list in Settings → Suppliers (a company in use cannot be removed).
