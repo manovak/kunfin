@@ -1,4 +1,6 @@
 import { cache } from "react";
+import { getActor } from "@/lib/auth";
+import { rentedPropertyIds } from "@/lib/data/properties";
 import { todayIso } from "@/lib/i18n/locale";
 import { splitLeases } from "@/lib/lease-rules";
 import { tenantReviews } from "@/lib/tenant-review";
@@ -95,16 +97,8 @@ export const listCancelledDeposits = cache(async () => {
 
 // Properties with a lease running today, for the sidebar dots. A cancelled lease never runs.
 export const listRentedPropertyIds = cache(async (): Promise<Set<string>> => {
-  const today = todayIso();
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("lease")
-    .select("property_id")
-    .is("cancelled_at", null)
-    .lte("start_date", today)
-    .or(`end_date.is.null,end_date.gte.${today}`);
-  if (error) throw error;
-  return new Set(data.map((lease) => lease.property_id));
+  const actor = await getActor();
+  return actor ? rentedPropertyIds(actor, todayIso()) : new Set<string>();
 });
 
 // Former tenants whose phone, email or OIB, or whose lease's documents, are left, and when each comes up for review
