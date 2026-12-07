@@ -2,11 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { requireMember, requireEditor } from "@/lib/auth";
+import { Refused } from "@/lib/data/access";
+import * as writes from "@/lib/data/lease-writes";
 import { formatAmountInput, todayIso } from "@/lib/i18n/locale";
 import { leaseAccess, rentChangeRange, rentOutsideLease } from "@/lib/lease-rules";
 import { getLease, getLeases } from "@/lib/leases";
 import { getProperty, UUID } from "@/lib/properties";
-import { createClient } from "@/lib/supabase/server";
 import { isMarkableMonth } from "@/lib/rent-payments";
 import { parseCents, parseDepositPaid, parseLease, parseLeaseEnd, parsePreviousEnd, parseRentChange, type LeaseError, type PaidDayError } from "@/lib/validate";
 
@@ -30,7 +31,7 @@ export type LeaseFormState = {
 export type LeaseChangeState = { errors?: Record<string, LeaseError>; values?: Record<string, string>; failed?: Failed; done?: boolean };
 type Typed = Pick<LeaseFormState, "values" | "tenants" | "rows">;
 
-// What was typed, and the lease as arguments for create_lease / update_lease.
+// What was typed, and the lease as lib/data/lease-writes.ts takes it.
 function readForm(formData: FormData) {
   const values = Object.fromEntries(LEASE_FIELDS.map((field) => [field, String(formData.get(field) ?? "")]));
   const columns = TENANT_FIELDS.map((field) => formData.getAll(field).map(String));
@@ -38,21 +39,21 @@ function readForm(formData: FormData) {
   const typed: Typed = { values, tenants, rows: formData.getAll("tenantRow").map(String) };
   const parsed = parseLease(formData);
   if (!parsed.ok) return { typed, errors: parsed.errors };
-  const lease = parsed.value;
-  // Saved tenants taken off the lease; the database marks them removed (never deletes) and keeps at least one.
-  const removed = formData.getAll("removedTenant").map((id) => ({ id: String(id), removed: true }));
-  return {
-    typed,
-    dueDay: lease.due_day,
-    args: {
-      p_start_date: lease.start_date,
-      p_rent_cents: lease.rent_cents,
-      p_tenants: [...lease.tenants, ...removed],
-      p_end_date: lease.end_date ?? undefined,
-      p_notice_months: lease.notice_months ?? undefined,
-      p_deposit_cents: lease.deposit_cents ?? undefined,
-    },
-  };
+  const { rent_cents, tenants: people, ...terms } = parsed.value;
+  // Saved tenants taken off the lease: marked removed (never deleted); at least one stays.
+  const removed = formData.getAll("removedTenant").map(String);
+  return { typed, terms, rentCents: rent_cents, tenants: people, removed };
+}
+
+// A change through lib/data/lease-writes.ts: null once saved, else the code of the rule that refused it (none for
+// anything else).
+async function attempt(change: () => Promise<unknown>): Promise<{ code?: string } | null> {
+  try {
+    await change();
+    return null;
+  } catch (error) {
+    return error instanceof Refused ? { code: error.code } : {};
+  }
 }
 
 const typedValues = (formData: FormData, fields: string[]) => ({
@@ -68,42 +69,29 @@ async function savedLease(propertyId: string, leaseId: string) {
 
 // The dialogs stay on the page: a save refreshes it and tells the dialog to close (with what was typed: a lease's Edit
 // stays open with it when one of its files fails).
-function settle<S extends LeaseFormState | LeaseChangeState>(error: { code: string } | null, typed: S): S {
-  // 23P01 = exclusion violation: the dates overlap another lease of this property. KU001: the property isn't a
-  // long-term rental on all of the lease's days (public.check_property_uses).
-  if (error) return { ...typed, failed: error.code === "23P01" ? "overlap" : error.code === "KU001" ? "outsideUse" : "saveFailed" };
+function settle<S extends LeaseFormState | LeaseChangeState>(error: { code?: string } | null, typed: S): S {
+  // overlap: the dates overlap another lease of this property. KU001: the property isn't a long-term rental on all of
+  // the lease's days.
+  if (error) return { ...typed, failed: error.code === "overlap" ? "overlap" : error.code === "KU001" ? "outsideUse" : "saveFailed" };
   revalidatePath("/", "layout");
   return { ...typed, done: true } as S;
-}
-
-// The rent's due day, written after create_lease / update_lease (which don't take it): empty is the 1st.
-async function saveDueDay(leaseId: string | null, dueDay: number | null) {
-  if (!leaseId) return null;
-  const supabase = await createClient();
-  const { error } = await supabase.from("lease").update({ due_day: dueDay }).eq("id", leaseId);
-  return error;
 }
 
 // Owners only; the database refuses co-owners too. Lease, first rent and tenants are saved together. One future lease
 // at a time; while the current lease runs until further notice, its last day (previousEnd) is set in the same step.
 export async function createLease(propertyId: string, _state: LeaseFormState, formData: FormData): Promise<LeaseFormState> {
-  await requireEditor();
+  const member = await requireEditor();
   const form = readForm(formData);
   const [property, { current, upcoming }] = await Promise.all([getProperty(propertyId), getLeases(propertyId)]);
   // An archived property stays as it was.
   if (!property || property.archived_at || upcoming.length > 0) return { failed: "saveFailed", ...form.typed };
-  const args = "errors" in form ? null : form.args;
+  const lease = "errors" in form ? null : form;
   const open = current !== null && current.end_date === null ? current : null;
-  const previousEnd = open ? parsePreviousEnd(formData.get("previousEnd"), open, args?.p_start_date ?? null) : null;
+  const previousEnd = open ? parsePreviousEnd(formData.get("previousEnd"), open, lease?.terms.start_date ?? null) : null;
   const errors = { ...("errors" in form ? form.errors : {}), ...(previousEnd?.ok === false ? { previousEnd: previousEnd.error } : {}) };
-  if (!args || Object.keys(errors).length > 0) return { errors, ...form.typed };
-  const supabase = await createClient();
-  const { data: leaseId, error } = await supabase.rpc("create_lease", {
-    p_property_id: propertyId,
-    ...args,
-    p_previous_end: previousEnd?.ok ? previousEnd.value : undefined,
-  });
-  return settle(error ?? (await saveDueDay(leaseId, "errors" in form ? null : form.dueDay)), form.typed);
+  if (!lease || Object.keys(errors).length > 0) return { errors, ...form.typed };
+  const end = previousEnd?.ok ? previousEnd.value : null;
+  return settle(await attempt(() => writes.createLease({ userId: member.id }, propertyId, lease.terms, lease.rentCents, lease.tenants, end)), form.typed);
 }
 
 // The saved lease as its Edit dialog starts (terms, first rent, tenants keyed by id), fetched when the dialog opens so
@@ -139,75 +127,66 @@ export async function leaseEditValues(propertyId: string, leaseId: string): Prom
 
 // Corrects what was saved. Saved tenants are updated, new rows are added, none are removed.
 export async function updateLease(propertyId: string, leaseId: string, _state: LeaseFormState, formData: FormData): Promise<LeaseFormState> {
-  await requireEditor();
+  const member = await requireEditor();
   const form = readForm(formData);
   if ("errors" in form) return { errors: form.errors, ...form.typed };
   const saved = await savedLease(propertyId, leaseId);
   if (saved?.access !== "open") return { failed: "saveFailed", ...form.typed };
-  const endDate = form.args.p_end_date ?? null;
-  const clash = rentOutsideLease(form.args.p_start_date, endDate, saved.lease.rent_period);
+  const clash = rentOutsideLease(form.terms.start_date, form.terms.end_date, saved.lease.rent_period);
   if (clash) return { errors: { [clash === "start" ? "startDate" : "endDate"]: "rentChangeOutside" }, ...form.typed };
-  // The deposit's paid day: empty clears it, and it is kept only with a deposit (the database requires one).
+  // The deposit's paid day: empty clears it, and it is kept only with a deposit (the table requires one).
   const paidOn = String(formData.get("depositPaidOn") ?? "").trim();
-  const paid = paidOn && form.args.p_deposit_cents !== undefined ? parseDepositPaid(paidOn, todayIso()) : null;
+  const paid = paidOn && form.terms.deposit_cents !== null ? parseDepositPaid(paidOn, todayIso()) : null;
   if (paid && !paid.ok) return { errors: { depositPaidOn: paid.error }, ...form.typed };
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("update_lease", { p_lease_id: leaseId, ...form.args, p_deposit_paid_on: paid?.value });
-  return settle(error ?? (await saveDueDay(leaseId, form.dueDay)), form.typed);
+  const terms = { ...form.terms, deposit_paid_on: paid?.ok ? paid.value : null };
+  return settle(await attempt(() => writes.updateLease({ userId: member.id }, leaseId, terms, form.rentCents, form.tenants, form.removed)), form.typed);
 }
 
 // A new rent from any day the saved lease allows (not from the form), on a day that has no rent yet.
 export async function changeRent(propertyId: string, leaseId: string, _state: LeaseChangeState, formData: FormData): Promise<LeaseChangeState> {
-  await requireEditor();
+  const member = await requireEditor();
   const typed = typedValues(formData, ["validFrom", "amount"]);
   const saved = await savedLease(propertyId, leaseId);
   if (saved?.access !== "open") return { failed: "saveFailed", ...typed };
   const { lease } = saved;
   const parsed = parseRentChange(formData, rentChangeRange(lease, todayIso()), lease.rent_period.map((p) => p.valid_from));
   if (!parsed.ok) return { errors: parsed.errors, ...typed };
-  const supabase = await createClient();
-  const { error } = await supabase.from("rent_period").insert({ lease_id: lease.id, ...parsed.value });
-  return settle(error, typed);
+  const { valid_from, amount_cents } = parsed.value;
+  return settle(await attempt(() => writes.addRent({ userId: member.id }, lease.id, valid_from, amount_cents)), typed);
 }
 
 // Records the day the deposit was paid ("Deposit paid" on the lease). Once set it is locked there; Edit lease corrects it.
 export async function recordDepositPaid(propertyId: string, leaseId: string, _state: LeaseChangeState, formData: FormData): Promise<LeaseChangeState> {
-  await requireEditor();
+  const member = await requireEditor();
   const typed = typedValues(formData, ["depositPaidOn"]);
   const saved = await savedLease(propertyId, leaseId);
   if (saved?.access !== "open" || saved.lease.deposit_cents === null || saved.lease.deposit_paid_on) return { failed: "saveFailed", ...typed };
   const parsed = parseDepositPaid(formData.get("depositPaidOn"), todayIso());
   if (!parsed.ok) return { errors: { depositPaidOn: parsed.error }, ...typed };
-  const supabase = await createClient();
-  const { error } = await supabase.from("lease").update({ deposit_paid_on: parsed.value }).eq("id", leaseId).is("deposit_paid_on", null);
-  return settle(error, typed);
+  const paidOn = parsed.value;
+  return settle(await attempt(() => writes.changeLease({ userId: member.id }, leaseId, { deposit_paid_on: paidOn })), typed);
 }
 
 // Cancels a lease that hasn't started (the tenant backed out). It is kept, marked; the database refuses one that has.
 export async function cancelLease(propertyId: string, leaseId: string): Promise<LeaseChangeState> {
-  await requireEditor();
+  const member = await requireEditor();
   const saved = await savedLease(propertyId, leaseId);
   if (saved?.access !== "open" || saved.lease.start_date <= todayIso()) return { failed: "saveFailed" };
-  const supabase = await createClient();
-  const { error } = await supabase.from("lease").update({ cancelled_at: new Date().toISOString() }).eq("id", leaseId);
-  return settle(error, {});
+  return settle(await attempt(() => writes.changeLease({ userId: member.id }, leaseId, { cancelled_at: new Date() })), {});
 }
 
 // A tenant's whole OIB, for a member who pressed Show: the page itself holds only its last four digits.
 export async function revealOib(tenantId: string): Promise<string | null> {
-  await requireMember();
+  const member = await requireMember();
   if (!UUID.test(tenantId)) return null;
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("tenant").select("oib").eq("id", tenantId).maybeSingle();
-  if (error) throw error;
-  return data?.oib ?? null;
+  return writes.tenantOib({ userId: member.id }, tenantId);
 }
 
 // Only a rent change that has not started can go; the database refuses past ones and the first rent.
 // A typo in a rent: its amount changes, its day stays (results so far change with it; the dialog says so). The starting
 // rent is corrected in the lease's form, so not here.
 export async function correctRent(propertyId: string, leaseId: string, periodId: string, _state: LeaseChangeState, formData: FormData): Promise<LeaseChangeState> {
-  await requireEditor();
+  const member = await requireEditor();
   const typed = typedValues(formData, ["amount"]);
   const saved = await savedLease(propertyId, leaseId);
   const period = saved?.access === "open" ? saved.lease.rent_period.find((p) => p.id === periodId && p.valid_from !== saved.lease.start_date) : undefined;
@@ -215,33 +194,28 @@ export async function correctRent(propertyId: string, leaseId: string, periodId:
   const amount = parseCents(formData.get("amount"));
   if (amount === null) return { errors: { amount: "required" }, ...typed };
   if (amount === "invalid" || amount === 0) return { errors: { amount: "invalidAmount" }, ...typed };
-  const supabase = await createClient();
-  const { error } = await supabase.from("rent_period").update({ amount_cents: amount }).eq("id", period.id).eq("lease_id", leaseId);
-  return settle(error, typed);
+  return settle(await attempt(() => writes.correctRent({ userId: member.id }, leaseId, period.id, amount)), typed);
 }
 
 export async function removeRentChange(propertyId: string, leaseId: string, periodId: string) {
-  await requireEditor();
+  const member = await requireEditor();
   if ((await savedLease(propertyId, leaseId))?.access !== "open") return;
-  const supabase = await createClient();
-  const { error } = await supabase.from("rent_period").delete().eq("id", periodId).eq("lease_id", leaseId);
-  if (error) throw error;
+  await writes.removeRent({ userId: member.id }, leaseId, periodId);
   revalidatePath("/", "layout");
 }
 
 // Sets the end date and, now or later, the deposit return. Once the lease has ended, or when it was cancelled after its
 // deposit was paid, only the deposit return can be added (access "deposit"): its dates stay as they are.
 export async function endLease(propertyId: string, leaseId: string, _state: LeaseChangeState, formData: FormData): Promise<LeaseChangeState> {
-  await requireEditor();
+  const member = await requireEditor();
   const typed = typedValues(formData, ["endDate", "depositReturned", "depositReturnedOn", "depositReturnNote"]);
   const saved = await savedLease(propertyId, leaseId);
   if (!saved || saved.access === "closed") return { failed: "saveFailed", ...typed };
   const { lease } = saved;
   const parsed = parseLeaseEnd(formData, lease, todayIso(), saved.access === "deposit");
   if (!parsed.ok) return { errors: parsed.errors, ...typed };
-  const supabase = await createClient();
-  const { error } = await supabase.from("lease").update(parsed.value).eq("id", lease.id);
-  return settle(error, typed);
+  const change = parsed.value;
+  return settle(await attempt(() => writes.changeLease({ userId: member.id }, lease.id, change)), typed);
 }
 
 export type RentReceivedState = { done?: boolean; failed?: boolean; errors?: { paidOn?: PaidDayError }; values?: Record<string, string> };
@@ -249,38 +223,34 @@ export type RentReceivedState = { done?: boolean; failed?: boolean; errors?: { p
 // A month of a tenant's rent received on a day, or that day corrected (Rent received): any lease of the property but a
 // cancelled one, an ended one too (late corrections); any month up to 3 ahead.
 export async function saveRentReceived(propertyId: string, leaseId: string, month: string, _state: RentReceivedState, formData: FormData): Promise<RentReceivedState> {
-  await requireEditor();
+  const member = await requireEditor();
   const typed = typedValues(formData, ["paidOn"]);
   const today = todayIso();
   const [property, lease] = await Promise.all([getProperty(propertyId), getLease(propertyId, leaseId)]);
   if (!property || property.archived_at || !lease || lease.cancelled_at || !isMarkableMonth(month, today)) return { failed: true, ...typed };
   const parsed = parseDepositPaid(formData.get("paidOn"), today);
   if (!parsed.ok) return { errors: { paidOn: parsed.error }, ...typed };
-  const supabase = await createClient();
-  const { error } = await supabase.from("rent_payment").upsert({ lease_id: leaseId, month, paid_on: parsed.value }, { onConflict: "lease_id,month" });
-  if (error) return { failed: true, ...typed };
+  const paidOn = parsed.value;
+  if (await attempt(() => writes.markRentReceived({ userId: member.id }, leaseId, month, paidOn))) return { failed: true, ...typed };
   revalidatePath("/", "layout");
   return { done: true };
 }
 
 // Remove payment: the month is not received after all (a wrong tap).
 export async function removeRentReceived(propertyId: string, leaseId: string, month: string) {
-  await requireEditor();
+  const member = await requireEditor();
   const [property, lease] = await Promise.all([getProperty(propertyId), getLease(propertyId, leaseId)]);
   if (!property || property.archived_at || !lease) return;
-  const supabase = await createClient();
-  const { error } = await supabase.from("rent_payment").delete().eq("lease_id", leaseId).eq("month", month);
-  if (error) throw error;
+  await writes.unmarkRentReceived({ userId: member.id }, leaseId, month);
   revalidatePath("/", "layout");
 }
 
-// Done on the Dashboard's "Rent from …": that month received today (the database checks the company and the role).
+// Done on the Dashboard's "Rent from …": that month received today (lib/data checks the company and the role); one
+// already marked keeps its day.
 export async function markRentReceived(leaseId: string, month: string) {
-  await requireEditor();
+  const member = await requireEditor();
   const today = todayIso();
   if (!UUID.test(leaseId) || !isMarkableMonth(month, today)) return;
-  const supabase = await createClient();
-  const { error } = await supabase.from("rent_payment").upsert({ lease_id: leaseId, month, paid_on: today }, { onConflict: "lease_id,month", ignoreDuplicates: true });
-  if (error) throw error;
+  await writes.markRentReceived({ userId: member.id }, leaseId, month, today, true);
   revalidatePath("/", "layout");
 }
