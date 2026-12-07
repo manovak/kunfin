@@ -1,5 +1,6 @@
 import { cache } from "react";
-import type { Member } from "@/lib/auth";
+import { getActor, type Member } from "@/lib/auth";
+import { documentsOf, findDocument } from "@/lib/data/documents";
 import { formatDate, todayIso } from "@/lib/i18n/locale";
 import { UUID } from "@/lib/properties";
 import { createClient } from "@/lib/supabase/server";
@@ -26,10 +27,8 @@ export async function removeItemDocuments(propertyId: string, link: { expense_id
 
 // A property's documents, newest first (the Insurance tab groups them by policy).
 export const getDocuments = cache(async (propertyId: string): Promise<DocumentRow[]> => {
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("document").select("*").eq("property_id", propertyId).order("created_at", { ascending: false });
-  if (error) throw error;
-  return data;
+  const actor = await getActor();
+  return actor ? documentsOf(actor, propertyId) : [];
 });
 
 // An item's documents for its Documents section (components/documents-section.tsx): the day each was added, and
@@ -45,8 +44,6 @@ export function sectionDocuments(documents: DocumentRow[], member: Member, open:
 
 export const getDocument = cache(async (documentId: string): Promise<DocumentRow | null> => {
   if (!UUID.test(documentId)) return null; // a typo in the URL is "not found", not a database error
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("document").select("*").eq("id", documentId).maybeSingle();
-  if (error) throw error;
-  return data;
+  const actor = await getActor();
+  return actor ? findDocument(actor, documentId) : null;
 });
