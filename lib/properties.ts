@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { getOrganization } from "@/lib/organization";
-import { createClient } from "@/lib/supabase/server";
+import { getActor } from "@/lib/auth";
+import { companyExtras, companyProperties, findProperty, isEmptyCopy as emptyCopy, propertyIdsWithAmounts, propertyLinks, propertyUses, usedPropertyIds } from "@/lib/data/properties";
 import { getHomeLease } from "@/lib/housing";
 import { extraParts, parseExtraId, type ExtraLink } from "@/lib/extras";
 import { firstYear } from "@/lib/lease-rules";
@@ -9,35 +10,27 @@ import { isRentedHome, isUse, propertyUseOn, type UsePeriod } from "@/lib/uses";
 
 export { landRegisterOf, paymentOf, propertyFormValues, streetTagsOf, type Property } from "@/lib/property-values";
 
-// Row Level Security limits both reads to members; callers still run requireMember() first.
+// Every read goes through lib/data/properties.ts, which limits it to the companies you can see.
 export const listProperties = cache(async (): Promise<Property[]> => listCompanyProperties((await getOrganization()).id));
 
 // A company's properties (the rail counts what needs you in each): its main properties, never an extra linked to one
 // (lib/extras.ts), so every list of properties (sidebar, Dashboard, Properties, Settings, calendar, Needs attention,
 // exports) leaves extras out.
 export const listCompanyProperties = cache(async (organizationId: string): Promise<Property[]> => {
-  if (!organizationId) return [];
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("property").select("*").eq("organization_id", organizationId).is("main_property_id", null).order("street");
-  if (error) throw error;
-  return data;
+  const actor = await getActor();
+  return actor && organizationId ? companyProperties(actor, organizationId) : [];
 });
 
 // A company's extras, archived ones too, by name (lib/extras.ts extrasOf picks one main property's).
 export const listExtras = cache(async (organizationId: string): Promise<Property[]> => {
-  if (!organizationId) return [];
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("property").select("*").eq("organization_id", organizationId).not("main_property_id", "is", null).order("name");
-  if (error) throw error;
-  return data;
+  const actor = await getActor();
+  return actor && organizationId ? companyExtras(actor, organizationId) : [];
 });
 
 // An extra's link history (lib/extras.ts ExtraLink): Unlink, Sold and Link one you have are dated after its latest entry.
 export async function getPropertyLinks(propertyId: string): Promise<ExtraLink[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("property_link").select("main_property_id, valid_from").eq("property_id", propertyId);
-  if (error) throw error;
-  return data;
+  const actor = await getActor();
+  return actor ? propertyLinks(actor, propertyId) : [];
 }
 
 // A main property's extras for its tabs (lib/extras.ts extraParts): the For select, the rows' tags, the chips.
@@ -61,9 +54,8 @@ export async function extraOf(propertyId: string | null, formData: FormData, own
 
 // Every property's use history (docs/property-uses.md), by date, keyed by property id.
 export const listPropertyUses = cache(async (): Promise<Map<string, UsePeriod[]>> => {
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("property_use").select("property_id, use, valid_from").order("valid_from");
-  if (error) throw error;
+  const actor = await getActor();
+  const data = actor ? await propertyUses(actor) : [];
   const uses = new Map<string, UsePeriod[]>();
   for (const { property_id, use, valid_from } of data) {
     if (isUse(use)) uses.set(property_id, [...(uses.get(property_id) ?? []), { use, valid_from }]);
@@ -87,53 +79,25 @@ export async function getFirstYear(property: Property, today: string): Promise<s
 // Nor can a main property with extras (its links, current or past), or an extra with costs or a rental agreement
 // marked with it.
 export const listUsedPropertyIds = cache(async (): Promise<Set<string>> => {
-  const supabase = await createClient();
-  const results = await Promise.all([
-    ...(["lease", "contract", "expense", "document", "maintenance", "home_lease", "booking", "reminder"] as const).map((table) => supabase.from(table).select("property_id")),
-    supabase.from("utility").select("property_id, tenant_bill!inner(id)"),
-    ...(["contract", "expense", "document", "maintenance", "reminder", "home_lease"] as const).map((table) => supabase.from(table).select("property_id:extra_id").not("extra_id", "is", null)),
-    supabase.from("property_link").select("property_id:main_property_id").not("main_property_id", "is", null),
-  ]);
-  const used = new Set<string>();
-  for (const { data, error } of results) {
-    if (error) throw error;
-    for (const row of data) if (row.property_id) used.add(row.property_id);
-  }
-  return used;
+  const actor = await getActor();
+  return actor ? usedPropertyIds(actor) : new Set<string>();
 });
 
 // Properties whose currency is fixed: they have a lease, a fixed cost or insurance, a one-off cost, a tenant bill, a
 // maintenance cost, a home's rental agreement or a booking (the database's property_currency_fixed checks the same).
 export const listPropertyIdsWithAmounts = cache(async (): Promise<Set<string>> => {
-  const supabase = await createClient();
-  const results = await Promise.all([
-    ...(["lease", "contract", "expense", "home_lease", "booking"] as const).map((table) => supabase.from(table).select("property_id")),
-    supabase.from("maintenance").select("property_id").not("cost_cents", "is", null),
-    supabase.from("utility").select("property_id, tenant_bill!inner(id)"),
-  ]);
-  const ids = new Set<string>();
-  for (const { data, error } of results) {
-    if (error) throw error;
-    for (const row of data) ids.add(row.property_id);
-  }
-  return ids;
+  const actor = await getActor();
+  return actor ? propertyIdsWithAmounts(actor) : new Set<string>();
 });
 
 // A new copy that is still empty (no property, company or reminder yet): only then can a backup be restored into it,
-// so a restore never replaces data (restore_backup checks the same). Meant for owners, who can read every row.
-export const isEmptyCopy = cache(async (): Promise<boolean> => {
-  const supabase = await createClient();
-  const counts = await Promise.all((["property", "company", "reminder"] as const).map((table) => supabase.from(table).select("id", { count: "exact", head: true })));
-  for (const { error } of counts) if (error) throw error;
-  return counts.every(({ count }) => count === 0);
-});
+// so a restore never replaces data (restore_backup checks the same).
+export const isEmptyCopy = cache(emptyCopy);
 
 export const UUID =/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const getProperty = cache(async (id: string): Promise<Property | null> => {
   if (!UUID.test(id)) return null; // a typo in the URL is "not found", not a database error
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("property").select("*").eq("id", id).maybeSingle();
-  if (error) throw error;
-  return data;
+  const actor = await getActor();
+  return actor ? findProperty(actor, id) : null;
 });
