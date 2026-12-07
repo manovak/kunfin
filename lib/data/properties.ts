@@ -1,5 +1,6 @@
-import { sql } from "kysely";
+import { sql, type Kysely } from "kysely";
 import { db } from "../db/client.ts";
+import type { DB } from "../db/types.ts";
 import { companiesFor, NoAccess, requireCompany, requireRow, type Actor } from "./access.ts";
 import { asRow } from "./rows.ts";
 
@@ -95,8 +96,14 @@ export const usedPropertyIds = (actor: Actor) =>
 
 // Properties whose currency is fixed: a lease, fixed cost or insurance, one-off cost, home's rental agreement, booking,
 // maintenance cost or tenant bill.
-export const propertyIdsWithAmounts = (actor: Actor) =>
-  visibleAmong(actor, [...own(["lease", "contract", "expense", "home_lease", "booking"]), "select property_id as id from maintenance where cost_cents is not null", BILLED]);
+const WITH_AMOUNTS = [...own(["lease", "contract", "expense", "home_lease", "booking"]), "select property_id as id from maintenance where cost_cents is not null", BILLED];
+export const propertyIdsWithAmounts = (actor: Actor) => visibleAmong(actor, WITH_AMOUNTS);
+
+// Whether one property's currency is fixed, read in a writer's transaction (KU003).
+export async function hasAmounts(ex: Kysely<DB>, propertyId: string): Promise<boolean> {
+  const { rows } = await sql`select 1 from (${sql.raw(WITH_AMOUNTS.join(" union "))}) used where used.id = ${propertyId} limit 1`.execute(ex);
+  return rows.length > 0;
+}
 
 // A new copy that is still empty (no property, supplier or reminder yet): only then can a backup be restored into it,
 // so a restore never replaces data.

@@ -26,6 +26,16 @@ export class NoAccess extends Error {
   }
 }
 
+// A rule of kunfin's data refused a change, with the code the Postgres version raised (KU001…), so a form can say why.
+export class Refused extends Error {
+  readonly code: string;
+  constructor(code: string) {
+    super(`Refused: ${code}`);
+    this.name = "Refused";
+    this.code = code;
+  }
+}
+
 export function allows(role: Role | null, need: Need): boolean {
   if (!role) return false;
   if (need === "view") return true;
