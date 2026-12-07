@@ -1,16 +1,15 @@
 import { cache } from "react";
-import { createClient } from "@/lib/supabase/server";
+import { getActor } from "@/lib/auth";
+import { bookingsOf } from "@/lib/data/leases";
 import type { Tables } from "@/lib/supabase/database.types";
 
-// A short-term rental's bookings (Bookings, docs/property-uses.md §3), newest check-in first. Row Level Security limits
-// reads to members; callers still run requireMember() first.
+// A short-term rental's bookings (Bookings, docs/property-uses.md §3), newest check-in first, in the companies you can
+// see (lib/data/leases.ts).
 export type Booking = Tables<"booking">;
 
 export const getBookings = cache(async (propertyId: string): Promise<Booking[]> => {
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("booking").select("*").eq("property_id", propertyId).order("check_in", { ascending: false });
-  if (error) throw error;
-  return data;
+  const actor = await getActor();
+  return actor ? bookingsOf(actor, propertyId) : [];
 });
 
 // Nights of a stay: the check-out day is no night.
