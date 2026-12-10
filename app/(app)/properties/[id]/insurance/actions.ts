@@ -7,7 +7,8 @@ import { todayIso } from "@/lib/i18n/locale";
 import { addMonths, costChangeMonths, costLastMonths, costStartMonths, inForce, renewalState } from "@/lib/lease-rules";
 import { extraRefusal, undoableEnd } from "@/lib/extras";
 import { extraOf, getProperty } from "@/lib/properties";
-import { createClient } from "@/lib/supabase/server";
+import { addRow, changeRows, removeRows } from "@/lib/data/cost-writes";
+import { tried } from "@/lib/tried";
 import { parseCostAmount, parseInsurance, parseRenewal } from "@/lib/validate";
 import type { CostFormState } from "../bills/actions";
 
@@ -33,6 +34,9 @@ async function policy(propertyId: string, contractId: string) {
 }
 
 const companyIds = async () => (await listCompanies()).map((company) => company.id);
+
+// Who changes it, for lib/data (which checks their role in the property's company).
+const editor = async () => ({ userId: (await requireEditor()).id });
 
 // One running policy per part of the property: the property itself (extra null) and each extra. Whether one runs for
 // that part, other than the policy except (its own Edit). The database refuses a second too.
@@ -72,12 +76,12 @@ export async function addPolicy(propertyId: string, _state: CostFormState, formD
     const errors = { ...amountErrors, ...(details.ok ? {} : details.errors) };
     return { errors: validFrom && !errors.startDate ? { ...errors, startDate: "invalidDate" } : errors, extraRefused: !extra.ok, ...state };
   }
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("contract").insert({ property_id: propertyId, ...details.value, extra_id: extra.value ?? null }).select("id").single();
+  const actor = await editor();
+  const { data, error } = await tried(() => addRow(actor, "contract", { property_id: propertyId, ...details.value, extra_id: extra.value ?? null }));
   if (error) return { ...extraRefusal(error), ...state };
-  const { error: amountError } = await supabase.from("contract_amount").insert({ contract_id: data.id, ...amount.value });
+  const { error: amountError } = await tried(() => addRow(actor, "contract_amount", { contract_id: data, ...amount.value }));
   if (amountError) {
-    await supabase.from("contract").delete().eq("id", data.id); // never leave a policy without a premium
+    await removeRows(actor, "contract", { id: data }); // never leave a policy without a premium
     return { failed: true, ...state };
   }
   return saved();
@@ -91,8 +95,8 @@ export async function updatePolicy(propertyId: string, contractId: string, _stat
   const extra = await extraOf(propertyId, formData, contract.extra_id);
   if (extra.ok && extra.value !== undefined && (await runsFor(propertyId, extra.value, contract.id))) return { ...taken(extra.value), ...state };
   if (!parsed.ok || !extra.ok) return { errors: parsed.ok ? {} : parsed.errors, extraRefused: !extra.ok, ...state };
-  const supabase = await createClient();
-  const { error } = await supabase.from("contract").update({ ...parsed.value, ...(extra.value === undefined ? {} : { extra_id: extra.value }) }).eq("id", contract.id);
+  const actor = await editor();
+  const { error } = await tried(() => changeRows(actor, "contract", { id: contract.id }, { ...parsed.value, ...(extra.value === undefined ? {} : { extra_id: extra.value }) }));
   if (error) return { ...extraRefusal(error), ...state };
   return saved();
 }
@@ -104,8 +108,8 @@ export async function changePremium(propertyId: string, contractId: string, _sta
   if (!contract) return { failed: true, ...state };
   const parsed = premium(formData, costChangeMonths(contract, todayIso()));
   if (!parsed.ok) return { errors: parsed.errors, ...state };
-  const supabase = await createClient();
-  const { error } = await supabase.from("contract_amount").insert({ contract_id: contract.id, ...parsed.value });
+  const actor = await editor();
+  const { error } = await tried(() => addRow(actor, "contract_amount", { contract_id: contract.id, ...parsed.value }));
   if (error) return { failed: true, ...state };
   return saved();
 }
@@ -118,8 +122,8 @@ export async function endPolicy(propertyId: string, contractId: string, _state: 
   if (!contract) return { failed: true, ...state };
   const lastMonth = String(formData.get("lastMonth") ?? "");
   if (!costLastMonths(contract.contract_amount, todayIso()).includes(lastMonth)) return { errors: { lastMonth: "invalidMonth" }, ...state };
-  const supabase = await createClient();
-  const { error } = await supabase.from("contract").update({ last_month: lastMonth }).eq("id", contract.id);
+  const actor = await editor();
+  const { error } = await tried(() => changeRows(actor, "contract", { id: contract.id }, { last_month: lastMonth }));
   if (error) return { failed: true, ...state };
   revalidatePath("/", "layout");
   return { done: true }; // the End insurance dialog closes; the page shows it under Past insurance
@@ -130,9 +134,8 @@ export async function endPolicy(propertyId: string, contractId: string, _state: 
 export async function reopenPolicy(propertyId: string, contractId: string) {
   if (!(await openProperty(propertyId))) return;
   if (!undoableEnd((await getCosts(propertyId)).contracts.filter((c) => c.kind === "insurance"), contractId)) return;
-  const supabase = await createClient();
-  const { error } = await supabase.from("contract").update({ last_month: null }).eq("id", contractId);
-  if (error) throw error;
+  const actor = await editor();
+  await changeRows(actor, "contract", { id: contractId }, { last_month: null });
   revalidatePath("/", "layout");
 }
 
@@ -145,17 +148,17 @@ export async function renewPolicy(propertyId: string, contractId: string, _state
   if (!contract?.renewal_date || renewalState(contract.renewal_date, todayIso()) === "ok") return { failed: true, ...state };
   const parsed = parseRenewal(formData, contract.renewal_date);
   if (!parsed.ok) return { errors: parsed.errors, ...state };
-  const supabase = await createClient();
+  const actor = await editor();
   const { amount_cents } = parsed.value;
   if (inForce(contract.contract_amount, contract.renewal_date)?.amount_cents !== amount_cents) {
     const from = addMonths(contract.renewal_date, 0);
     const same = contract.contract_amount.find((a) => a.valid_from === from);
     const { error } = same
-      ? await supabase.from("contract_amount").update({ amount_cents }).eq("id", same.id)
-      : await supabase.from("contract_amount").insert({ contract_id: contract.id, valid_from: from, amount_cents, frequency: "yearly" });
+      ? await tried(() => changeRows(actor, "contract_amount", { id: same.id }, { amount_cents }))
+      : await tried(() => addRow(actor, "contract_amount", { contract_id: contract.id, valid_from: from, amount_cents, frequency: "yearly" }));
     if (error) return { failed: true, ...state };
   }
-  const { error } = await supabase.from("contract").update({ renewal_date: parsed.value.renewal_date }).eq("id", contract.id);
+  const { error } = await tried(() => changeRows(actor, "contract", { id: contract.id }, { renewal_date: parsed.value.renewal_date }));
   if (error) return { failed: true, ...state };
   return saved();
 }
@@ -164,8 +167,7 @@ export async function renewPolicy(propertyId: string, contractId: string, _state
 export async function removePolicy(propertyId: string, contractId: string) {
   const contract = await policy(propertyId, contractId);
   if (!contract) return;
-  const supabase = await createClient();
-  const { error } = await supabase.from("contract").delete().eq("id", contract.id);
-  if (error) throw error;
+  const actor = await editor();
+  await removeRows(actor, "contract", { id: contract.id });
   revalidatePath("/", "layout");
 }

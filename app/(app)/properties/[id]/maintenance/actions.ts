@@ -6,7 +6,8 @@ import { listCompanies } from "@/lib/costs";
 import { getMaintenanceEntry } from "@/lib/maintenance";
 import { extraRefusal } from "@/lib/extras";
 import { extraOf, getProperty } from "@/lib/properties";
-import { createClient } from "@/lib/supabase/server";
+import { addRow, changeRows, removeRows } from "@/lib/data/cost-writes";
+import { tried } from "@/lib/tried";
 import { parseMaintenance, parseMaintenanceReminder } from "@/lib/validate";
 import type { CostFormState } from "../bills/actions";
 
@@ -42,17 +43,17 @@ async function parse(propertyId: string, formData: FormData, own: string | null 
 // for this property, marked with the entry's extra); none asked removes it. A done one stays in the Done list. true: it
 // went wrong.
 async function syncReminder(propertyId: string, entryId: string, { work, extra_id }: { work: string; extra_id: string | null }, remind: { due_on: string } | null) {
-  const supabase = await createClient();
-  const { data: open, error } = await supabase.from("reminder").select("id").eq("maintenance_id", entryId).is("done_at", null);
-  if (error) return true;
-  if (!remind) return open.length > 0 && (await supabase.from("reminder").delete().eq("maintenance_id", entryId).is("done_at", null)).error !== null;
+  const actor = await editor();
+  const open = { maintenance_id: entryId, open: true };
+  if (!remind) return (await tried(() => removeRows(actor, "reminder", open))).error !== null;
   const row = { title: work, due_on: remind.due_on, starts_on: remind.due_on, extra_id };
-  const { error: saveError } =
-    open.length > 0
-      ? await supabase.from("reminder").update(row).eq("maintenance_id", entryId).is("done_at", null)
-      : await supabase.from("reminder").insert({ ...row, property_id: propertyId, maintenance_id: entryId, repeat: "none" });
-  return saveError !== null;
+  const { data: changed, error } = await tried(() => changeRows(actor, "reminder", open, row));
+  if (error) return true;
+  return changed === 0 && (await tried(() => addRow(actor, "reminder", { ...row, property_id: propertyId, maintenance_id: entryId, repeat: "none" }))).error !== null;
 }
+
+// Who changes it, for lib/data (which checks their role in the property's company).
+const editor = async () => ({ userId: (await requireEditor()).id });
 
 // The maintenance dialogs stay on the page: a save refreshes it and tells the dialog to close. id: a new entry's, so
 // its documents can follow it.
@@ -66,12 +67,12 @@ export async function addMaintenance(propertyId: string, _state: CostFormState, 
   if (!(await openProperty(propertyId))) return { failed: true, ...state };
   const parsed = await parse(propertyId, formData);
   if (!parsed.ok) return { errors: parsed.errors, extraRefused: parsed.extraRefused, ...state };
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("maintenance").insert({ property_id: propertyId, ...parsed.entry }).select("id").single();
+  const actor = await editor();
+  const { data: id, error } = await tried(() => addRow(actor, "maintenance", { property_id: propertyId, ...parsed.entry }));
   if (error) return { ...extraRefusal(error), ...state };
   // The entry is in; a reminder that failed can be set again in its Edit (it says so).
-  if (await syncReminder(propertyId, data.id, parsed.entry, parsed.remind)) return { failed: true, id: data.id, ...state };
-  return saved(data.id);
+  if (await syncReminder(propertyId, id, parsed.entry, parsed.remind)) return { failed: true, id, ...state };
+  return saved(id);
 }
 
 export async function updateMaintenance(propertyId: string, entryId: string, _state: CostFormState, formData: FormData): Promise<CostFormState> {
@@ -80,8 +81,8 @@ export async function updateMaintenance(propertyId: string, entryId: string, _st
   if (!entry) return { failed: true, ...state };
   const parsed = await parse(propertyId, formData, entry.extra_id);
   if (!parsed.ok) return { errors: parsed.errors, extraRefused: parsed.extraRefused, ...state };
-  const supabase = await createClient();
-  const { error } = await supabase.from("maintenance").update(parsed.entry).eq("id", entry.id);
+  const actor = await editor();
+  const { error } = await tried(() => changeRows(actor, "maintenance", { id: entry.id }, parsed.entry));
   if (error) return { ...extraRefusal(error), ...state };
   if (await syncReminder(propertyId, entry.id, parsed.entry, parsed.remind)) return { failed: true, ...state };
   return saved();
@@ -92,10 +93,8 @@ export async function updateMaintenance(propertyId: string, entryId: string, _st
 export async function removeMaintenance(propertyId: string, entryId: string) {
   const entry = (await openProperty(propertyId)) ? await getMaintenanceEntry(propertyId, entryId) : null;
   if (!entry) return;
-  const supabase = await createClient();
-  const { error } = await supabase.from("maintenance").update({ removed_at: new Date().toISOString() }).eq("id", entry.id);
-  if (error) throw error;
-  const { error: reminderError } = await supabase.from("reminder").delete().eq("maintenance_id", entry.id).is("done_at", null);
-  if (reminderError) throw reminderError;
+  const actor = await editor();
+  await changeRows(actor, "maintenance", { id: entry.id }, { removed_at: new Date() });
+  await removeRows(actor, "reminder", { maintenance_id: entry.id, open: true });
   revalidatePath("/", "layout");
 }
