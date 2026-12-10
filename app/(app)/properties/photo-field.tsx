@@ -1,6 +1,5 @@
 "use client";
 
-import { createClient } from "@supabase/supabase-js";
 import Image from "next/image";
 import { useEffect, useId, useRef, useState, useTransition, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -8,7 +7,7 @@ import { dialogClass, useBody } from "@/components/dialog";
 import { BuildingIcon } from "@/components/icons";
 import type { Messages } from "@/lib/i18n/en";
 import { CENTRED, FRAMES, dragPlace, photoWindow, safeWindow, type PhotoPlace } from "@/lib/photo";
-import { supabaseEnv } from "@/lib/supabase/env";
+import { sendFile } from "@/lib/upload";
 import {
   buttonClass,
   buttonRowClass,
@@ -28,7 +27,7 @@ const MAX_SIDE = 2400; // px; a phone photo shrinks to a few hundred KB
 type Labels = Messages["property"]["photo"];
 // What a picture field says (the property's photo, the company logo).
 type ImageLabels = Pick<Labels, "label" | "choose" | "change" | "remove" | "hint" | "uploading" | "failed" | "wrongType">;
-type Ticket = { ok: false } | { ok: true; path: string; token: string };
+type Ticket = { ok: false } | { ok: true; path: string };
 
 // The picture redrawn at most maxSide px wide or tall, upright: a JPEG, or a PNG (a logo keeps its transparent background).
 async function shrinkImage(file: File, maxSide: number, type: "image/jpeg" | "image/png"): Promise<Blob> {
@@ -45,7 +44,7 @@ async function shrinkImage(file: File, maxSide: number, type: "image/jpeg" | "im
 }
 
 // One picture on a form (a property's photo, the company logo). A picked picture is shrunk in the browser and goes
-// straight to private storage through a one-time address (prepare); the hidden field (name) then tells the save to
+// to kunfin's own storage at the place prepare picked (lib/upload.ts); the hidden field (name) then tells the save to
 // keep the current one ("keep"), remove it ("") or use the new path. current: the saved one's address, or null.
 // keepPng: a PNG stays a PNG; anything else becomes a JPEG. frame, fit: the preview's size and how the picture fills it.
 // middle: more buttons between Change and Remove while there is a picture (Position photo), given its address;
@@ -80,10 +79,7 @@ export function ImageField({ name, current, maxSide, keepPng = false, prepare, t
         const blob = await shrinkImage(file, maxSide, png ? "image/png" : "image/jpeg");
         const ticket = await prepare(blob.size, png);
         if (!ticket.ok) return setError(t.failed);
-        const { url, key } = supabaseEnv();
-        const storage = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } }).storage;
-        const sent = await storage.from("documents").uploadToSignedUrl(ticket.path, ticket.token, blob, { contentType: blob.type });
-        if (sent.error) return setError(t.failed);
+        if (!(await sendFile(ticket.path, blob))) return setError(t.failed);
         const shown = URL.createObjectURL(blob);
         setValue(ticket.path);
         setPreview(shown);

@@ -33,7 +33,7 @@ test("a new copy: no administrator, not set up; the database's facts", { skip },
   assert.equal(await isSetUp(), false);
   const facts = await databaseFacts();
   assert.match(facts.version, /^(MariaDB|MySQL) \d+\.\d+/);
-  assert.equal(facts.tables, 34);
+  assert.equal(facts.tables, 35);
 });
 
 test("createAdministrator: made once, even when two try at the same moment", { skip }, async () => {

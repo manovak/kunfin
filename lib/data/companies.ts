@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { db } from "../db/client.ts";
-import { companiesFor, companyOf, requireCompany, roleIn, type Actor } from "./access.ts";
+import { companiesFor, companyOf, NoAccess, requireCompany, roleIn, type Actor } from "./access.ts";
+import { removeStoredFiles } from "./files.ts";
 
 // The companies someone may see (lib/organization.ts, proxy.ts): their own (every one for an administrator).
 
@@ -85,13 +86,21 @@ export async function createCompany(actor: Actor, name: string, timeZone: string
     });
 }
 
-// A company's name, time zone and logo (owners of it). logo: undefined keeps it, null removes it. Returns the logo it
-// replaced, so its file can go.
+// A company's name, time zone and logo (owners of it). logo: undefined keeps it, null removes it; a new one must have
+// been stored, and the one it replaces goes. Returns the logo it replaced.
 export async function saveCompanySettings(actor: Actor, organizationId: string, values: { name: string; time_zone: string; logo_path?: string | null }): Promise<{ error?: CompanyChangeError; oldLogo?: string | null }> {
   if ((await roleIn(actor, organizationId)) !== "owner") return { error: "notAllowed" };
-  const before = await db().selectFrom("organization").select("logo_path").where("id", "=", organizationId).executeTakeFirst();
-  await db().updateTable("organization").set(values).where("id", "=", organizationId).execute();
-  return { oldLogo: values.logo_path !== undefined && before?.logo_path !== values.logo_path ? (before?.logo_path ?? null) : null };
+  return db()
+    .transaction()
+    .execute(async (tx) => {
+      const before = await tx.selectFrom("organization").select("logo_path").where("id", "=", organizationId).forUpdate().executeTakeFirst();
+      const replaced = values.logo_path !== undefined && before?.logo_path !== values.logo_path;
+      if (replaced && values.logo_path && !(await tx.selectFrom("stored_file").select("path").where("path", "=", values.logo_path).executeTakeFirst())) throw new NoAccess();
+      await tx.updateTable("organization").set(values).where("id", "=", organizationId).execute();
+      const oldLogo = replaced ? (before?.logo_path ?? null) : null;
+      await removeStoredFiles(tx, [oldLogo]);
+      return { oldLogo };
+    });
 }
 
 // Archive a company, or bring it back (administrators); one company always stays active.
@@ -106,7 +115,7 @@ export async function archiveCompany(actor: Actor, organizationId: string, archi
 }
 
 // Remove a company without properties (administrators); its company-wide reminders and its roles go with it, and it
-// is no one's last-used company. Returns its logo, so the file can go.
+// is no one's last-used company, and its logo's file goes. Returns that logo's path.
 export async function deleteCompany(actor: Actor, organizationId: string): Promise<{ error?: CompanyChangeError; oldLogo?: string | null }> {
   if (!(await isAdmin(actor))) return { error: "notAllowed" };
   const others = await db().selectFrom("organization").select("id").where("id", "<>", organizationId).where("archived_at", "is", null).executeTakeFirst();
@@ -123,6 +132,7 @@ export async function deleteCompany(actor: Actor, organizationId: string): Promi
       await tx.deleteFrom("membership").where("organization_id", "=", organizationId).execute();
       await tx.updateTable("member").set({ last_company_id: null }).where("last_company_id", "=", organizationId).execute();
       await tx.deleteFrom("organization").where("id", "=", organizationId).execute();
+      await removeStoredFiles(tx, [before.logo_path]);
     });
   return { oldLogo: before.logo_path };
 }

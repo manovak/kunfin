@@ -7,7 +7,6 @@ import { requireOwnerOf } from "@/lib/auth";
 import { getBookings } from "@/lib/bookings";
 import { Refused } from "@/lib/data/access";
 import * as writes from "@/lib/data/property-writes";
-import { DOCUMENT_BUCKET } from "@/lib/documents";
 import { agreementSettled, getHomeLease } from "@/lib/housing";
 import { EXTRA_KINDS, extraDocumentPath, extraNumbers, extrasOf, extrasToSave, linkDateError, movingDocuments, parseExtras, type ExtraField } from "@/lib/extras";
 import { EXTRA_WORDS, messages } from "@/lib/i18n";
@@ -17,7 +16,6 @@ import { getProperty, getPropertyLinks, getPropertyUses, landRegisterOf, listExt
 import { parseSection, sectionsFor, type Section } from "@/lib/property-sections";
 import { landRegisterKey } from "@/lib/land-register";
 import { getOrganization, listOwnedOrganizations } from "@/lib/organization";
-import { createClient } from "@/lib/supabase/server";
 import { bookingConflicts, homeLeaseConflict, isUse, leaseConflicts, usesAllowed, type UsePeriod } from "@/lib/uses";
 import { isMainType } from "@/lib/wizard";
 import { isPhotoPath, MAX_DOCUMENT_BYTES, parseProperty, parseSalePrice, parseUnlink, parseUseHistory, placeOf, type FieldError, type LinkField, type PropertyField, type PropertyType, type UseHistoryError } from "@/lib/validate";
@@ -41,18 +39,13 @@ const FIELDS: PropertyField[] = [
   "plotArea", "spaceNumber", "berthLength", "berthWidth", "photoX", "photoY", "photoZoom", "name",
 ];
 
-// Step 1 of a property photo: a one-time upload address, so the browser sends the photo (already shrunk to a JPEG)
-// straight to private storage. The form then saves the path with the property. propertyId can be a new property's
-// id, made by its dialog before the property exists.
+// Step 1 of a property photo: where it goes, so the browser sends it there (already shrunk to a JPEG; lib/upload.ts).
+// The form then saves the path with the property.
 // shortcut: a photo uploaded on a form that is then abandoned stays in storage unused; clean up if that ever adds up.
 export async function preparePhotoUpload(propertyId: string, size: number) {
   await requireOwnerOf();
   if (!UUID.test(propertyId) || !Number.isInteger(size) || size < 1 || size > MAX_DOCUMENT_BYTES) return { ok: false } as const;
-  const path = `property-photos/${propertyId}/${crypto.randomUUID()}.jpg`;
-  const supabase = await createClient();
-  const { data, error } = await supabase.storage.from(DOCUMENT_BUCKET).createSignedUploadUrl(path);
-  if (error) return { ok: false } as const;
-  return { ok: true, path, token: data.token } as const;
+  return { ok: true, path: `property-photos/${propertyId}/${crypto.randomUUID()}.jpg` } as const;
 }
 
 // A new property (the Add property wizard), created with the id the wizard made (newId), its use (use) from today and,
@@ -146,26 +139,18 @@ export async function unlinkExtra(extraId: string, _state: PropertyFormState, fo
   redirect(`/settings/properties?${new URLSearchParams({ ...(slug ? { company: slug } : {}), ...notice })}`);
 }
 
-// An unlinked extra's documents on its last main property (lib/extras.ts movingDocuments), one by one: the file copied
-// to the extra's folder, the record moved to it (move_extra_document: property, path), the old file removed. Storage
-// can't be copied in the database, so this is two steps per document, not one transaction: it stops at the first that
-// fails, removes the copy made for it, and leaves it and the rest on the main property, still marked with the extra.
-// A record never points at a missing file; an old file whose removal fails is left over, named by no record.
+// An unlinked extra's documents on its last main property (lib/extras.ts movingDocuments), one by one: each record and
+// its file move to the extra's folder together (lib/data/property-writes.ts moveExtraDocument). It stops at the first
+// that fails and leaves it and the rest on the main property, still marked with the extra.
 // Returns how many stayed (-1: they couldn't be listed).
 async function moveExtraDocuments(actor: { userId: string }, mainId: string, extraId: string): Promise<number> {
   const listed = await writes.extraDocuments(actor, mainId, extraId).catch(() => null);
   if (!listed) return -1;
   const documents = movingDocuments(listed, mainId, extraId);
   if (documents.length === 0) return 0;
-  const supabase = await createClient(); // the files themselves
   for (const [i, document] of documents.entries()) {
     const to = extraDocumentPath(document.path, extraId);
-    if (!to || (await supabase.storage.from(DOCUMENT_BUCKET).copy(document.path, to)).error) return documents.length - i;
-    if (await attempt(() => writes.moveExtraDocument(actor, document.id, to))) {
-      await supabase.storage.from(DOCUMENT_BUCKET).remove([to]);
-      return documents.length - i;
-    }
-    await supabase.storage.from(DOCUMENT_BUCKET).remove([document.path]);
+    if (!to || (await attempt(() => writes.moveExtraDocument(actor, document.id, to)))) return documents.length - i;
   }
   return 0;
 }
@@ -222,9 +207,8 @@ export async function savePropertyPhoto(propertyId: string, _state: PropertyForm
   const photo = String(form.get("photo") ?? "keep");
   if (photo !== "keep" && photo !== "" && !isPhotoPath(propertyId, photo)) return { failed: true };
   const row = photo === "keep" ? placeOf(form) : { ...placeOf(form), photo_path: photo || null };
+  // A replaced or removed photo's file goes too (lib/data/property-writes.ts).
   if (await attempt(() => writes.updateProperty({ userId: member.id }, propertyId, row))) return { failed: true };
-  // A replaced or removed photo's file goes too.
-  if (photo !== "keep" && saved.photo_path && saved.photo_path !== photo) await (await createClient()).storage.from(DOCUMENT_BUCKET).remove([saved.photo_path]);
   revalidatePath("/", "layout");
   return { done: true };
 }

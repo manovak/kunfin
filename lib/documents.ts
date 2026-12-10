@@ -1,27 +1,20 @@
 import { cache } from "react";
 import { getActor, type Member } from "@/lib/auth";
-import { documentsOf, findDocument, itemDocumentPaths, removeItemDocumentRows } from "@/lib/data/documents";
+import { documentsOf, findDocument, removeItemDocuments as removeItemRows } from "@/lib/data/documents";
 import { formatDate, todayIso } from "@/lib/i18n/locale";
 import { UUID } from "@/lib/properties";
-import { createClient } from "@/lib/supabase/server";
 import type { Tables } from "@/lib/supabase/database.types";
 import { canEdit } from "@/lib/roles";
 
 export type DocumentRow = Tables<"document">;
-export const DOCUMENT_BUCKET = "documents"; // private; files are opened through short-lived signed URLs
+export const DOCUMENT_BUCKET = "documents"; // the Supabase version's private bucket: a backup's documents/ folder
 
 // An item removed as added by mistake takes its documents with it (a one-off cost's receipts, a fixed cost's or a
-// utility's documents): the files first, while their rows still name who uploaded them (the storage rule), then the
-// rows. Throws when something can't go, so the item stays.
+// utility's documents), their files too (lib/data/documents.ts). Throws when something can't go, so the item stays.
 export async function removeItemDocuments(propertyId: string, link: { expense_id: string } | { contract_id: string } | { utility_id: string }) {
   const actor = await getActor();
   if (!actor) throw new Error("Not signed in");
-  const paths = await itemDocumentPaths(actor, propertyId, link);
-  if (paths.length === 0) return;
-  const supabase = await createClient();
-  const { error: filesError } = await supabase.storage.from(DOCUMENT_BUCKET).remove(paths);
-  if (filesError) throw filesError;
-  await removeItemDocumentRows(actor, propertyId, link);
+  await removeItemRows(actor, propertyId, link);
 }
 
 // A property's documents, newest first (the Insurance tab groups them by policy).

@@ -36,6 +36,7 @@ function columnType(c) {
   } else if (c.COLUMN_TYPE === "tinyint(1)") read = "boolean";
   else if (["tinyint", "smallint", "mediumint", "int", "bigint", "decimal", "float", "double"].includes(c.DATA_TYPE)) read = "number";
   else if (c.DATA_TYPE === "date") read = "string"; // "YYYY-MM-DD"
+  else if (c.DATA_TYPE.endsWith("blob")) read = "Buffer"; // a stored file's bytes
   else if (["datetime", "timestamp"].includes(c.DATA_TYPE)) {
     read = "Date";
     write = "Date | string";
