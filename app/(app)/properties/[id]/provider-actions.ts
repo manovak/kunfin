@@ -9,7 +9,10 @@ import { addMonths } from "@/lib/lease-rules";
 import { getProperty } from "@/lib/properties";
 import { providerMonths } from "@/lib/providers";
 import { contractTitle, syncContractReminder } from "@/lib/reminders";
-import { createClient } from "@/lib/supabase/server";
+import { getActor } from "@/lib/auth";
+import { addRow, changeRows, providerOwner, removeRows } from "@/lib/data/cost-writes";
+import { costsOf, utilitiesOf } from "@/lib/data/costs";
+import { tried } from "@/lib/tried";
 import { OWNER_COST_KINDS, parseProvider, type ProviderError } from "@/lib/validate";
 
 // The Provider section of a utility's or fixed cost's Edit (lib/providers.ts): each dialog saves at once, like amounts,
@@ -52,22 +55,25 @@ async function itemOf(propertyId: string, owner: ProviderOwner) {
 
 // The item's contract reminder, after its providers changed (read again: they did). "Contract ends: Electricity · HEP".
 async function syncReminder(owner: ProviderOwner, item: NonNullable<Awaited<ReturnType<typeof itemOf>>>) {
-  const fresh = "utilityId" in owner ? await getFreshProviders({ utility_id: owner.utilityId }) : await getFreshProviders({ contract_id: owner.contractId });
+  const fresh = await getFreshProviders(item.propertyId, owner);
   return fresh !== null && (await syncContractReminder(item.propertyId, fresh, item.lastMonth !== null, contractTitle(item.title, item.name)));
 }
 
 // An item's providers as they are now, with their companies' names (the cached item has them as they were).
-async function getFreshProviders(link: { utility_id: string } | { contract_id: string }) {
-  const supabase = await createClient();
-  const query = supabase.from("provider").select("*, company(name)");
-  const { data, error } = "utility_id" in link ? await query.eq("utility_id", link.utility_id) : await query.eq("contract_id", link.contract_id);
-  return error ? null : data;
+async function getFreshProviders(propertyId: string, owner: ProviderOwner) {
+  const actor = await getActor();
+  if (!actor) return null;
+  if ("utilityId" in owner) return (await utilitiesOf(actor, propertyId, owner.utilityId))[0]?.provider ?? null;
+  return (await costsOf(actor, propertyId, owner.contractId)).contracts[0]?.provider ?? null;
 }
+
+// Who changes it, for lib/data (which checks their role in the property's company).
+const editor = async () => ({ userId: (await requireEditor()).id });
 
 // One provider period with its utility or fixed cost, if it belongs to this property.
 async function periodOf(propertyId: string, providerId: string) {
-  const supabase = await createClient();
-  const { data } = await supabase.from("provider").select("id, utility_id, contract_id").eq("id", providerId).maybeSingle();
+  const actor = await getActor();
+  const data = actor && (await providerOwner(actor, providerId));
   const owner: ProviderOwner | null = data?.utility_id ? { utilityId: data.utility_id } : data?.contract_id ? { contractId: data.contract_id } : null;
   const item = owner && (await itemOf(propertyId, owner));
   const period = item?.providers.find((p) => p.id === providerId);
@@ -84,12 +90,12 @@ export async function addProvider(propertyId: string, owner: ProviderOwner, _sta
   const parsed = parseProvider(formData, await companyIds(), first ? null : providerMonths(item.providers, todayIso(), item.lastMonth));
   if (!parsed.ok) return { errors: parsed.errors, ...state };
   const validFrom = parsed.value.valid_from ?? item.firstMonth ?? addMonths(todayIso(), 0);
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("provider").insert({ ...item.link, ...parsed.value, valid_from: validFrom }).select("id").single();
+  const actor = await editor();
+  const { data: id, error } = await tried(() => addRow(actor, "provider", { ...item.link, ...parsed.value, valid_from: validFrom }));
   if (error) return { failed: true, ...state };
   // Its contract reminds now, and an earlier provider's no longer does; without that, the new provider goes back out.
   if (!(await syncReminder(owner, item))) {
-    await supabase.from("provider").delete().eq("id", data.id);
+    await removeRows(actor, "provider", { id });
     return { failed: true, ...state };
   }
   return saved();
@@ -104,13 +110,13 @@ export async function correctProvider(propertyId: string, providerId: string, _s
   if (!found) return { failed: true, ...state };
   const parsed = parseProvider(formData, await companyIds(), null);
   if (!parsed.ok) return { errors: parsed.errors, ...state };
-  const supabase = await createClient();
+  const actor = await editor();
   const fields = ({ company_id, customer_number, contract_ends_on, notice_days }: Correctable) => ({ company_id, customer_number, contract_ends_on, notice_days });
-  const { error } = await supabase.from("provider").update(fields(parsed.value)).eq("id", providerId);
+  const { error } = await tried(() => changeRows(actor, "provider", { id: providerId }, fields(parsed.value)));
   if (error) return { failed: true, ...state };
   // Its reminder moves with its contract; without that, the period goes back to what it was.
   if (!(await syncReminder(found.owner, found.item))) {
-    await supabase.from("provider").update(fields(found.period)).eq("id", providerId);
+    await changeRows(actor, "provider", { id: providerId }, fields(found.period));
     return { failed: true, ...state };
   }
   return saved();
@@ -120,9 +126,7 @@ export async function correctProvider(propertyId: string, providerId: string, _s
 export async function removeProvider(propertyId: string, providerId: string) {
   const found = await periodOf(propertyId, providerId);
   if (!found || found.item.providers[0]?.id === providerId) return;
-  const supabase = await createClient();
-  const { error } = await supabase.from("provider").delete().eq("id", providerId);
-  if (error) throw error;
+  await removeRows(await editor(), "provider", { id: providerId });
   if (!(await syncReminder(found.owner, found.item))) throw new Error("contract reminder not saved");
   revalidatePath("/", "layout");
 }

@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { aheadItems, attentionItems, attentionTone, type AttentionItem } from "@/lib/attention";
-import { getMember, type Member } from "@/lib/auth";
+import { getActor, getMember, type Member } from "@/lib/auth";
+import { addRow, changeRows, remindersOf, removeRows } from "@/lib/data/cost-writes";
 import { calendarItems, type CalendarItem } from "@/lib/calendar";
 import { todayIso } from "@/lib/i18n/locale";
 import { costEndsOn } from "@/lib/lease-rules";
@@ -43,18 +44,20 @@ export async function syncContractReminder(
 ): Promise<boolean> {
   if (providers.length === 0) return true;
   const want = contractReminder(providers, stopped);
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("reminder").select("id, provider_id, due_on").in("provider_id", providers.map((p) => p.id));
-  if (error) return false;
-  const others = data.filter((r) => r.provider_id !== want?.provider.id).map((r) => r.id);
-  if (others.length > 0 && (await supabase.from("reminder").delete().in("id", others)).error) return false;
-  if (!want) return true;
-  const row = { title: title(want.provider.company?.name ?? null), due_on: want.dueOn, starts_on: want.dueOn };
-  const existing = data.find((r) => r.provider_id === want.provider.id);
-  const { error: saveError } = existing
-    ? await supabase.from("reminder").update(existing.due_on === want.dueOn ? { title: row.title } : { ...row, done_at: null, done_by: null }).eq("id", existing.id)
-    : await supabase.from("reminder").insert({ ...row, property_id: propertyId, provider_id: want.provider.id, repeat: "none" });
-  return !saveError;
+  const actor = await getActor();
+  if (!actor) return false;
+  try {
+    const data = await remindersOf(actor, { providers: providers.map((p) => p.id) });
+    for (const other of data.filter((r) => r.provider_id !== want?.provider.id)) await removeRows(actor, "reminder", { id: other.id });
+    if (!want) return true;
+    const row = { title: title(want.provider.company?.name ?? null), due_on: want.dueOn, starts_on: want.dueOn };
+    const existing = data.find((r) => r.provider_id === want.provider.id);
+    if (existing) await changeRows(actor, "reminder", { id: existing.id }, existing.due_on === want.dueOn ? { title: row.title } : { ...row, done_at: null, done_by: null });
+    else await addRow(actor, "reminder", { ...row, property_id: propertyId, provider_id: want.provider.id, repeat: "none" });
+    return true;
+  } catch {
+    return false;
+  }
 }
 type ContractPeriod = { id: string; valid_from: string; contract_ends_on: string | null; notice_days: number | null; company: { name: string } | null };
 
@@ -63,9 +66,8 @@ export const contractTitle = (template: string, name: string) => (company: strin
 
 // A property's fixed-cost reminders by cost (the Bills tab): when the next one is due and how it repeats.
 export const getCostReminders = cache(async (propertyId: string): Promise<Map<string, Pick<Reminder, "due_on" | "repeat">>> => {
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("reminder").select("contract_id, due_on, repeat").eq("property_id", propertyId).not("contract_id", "is", null);
-  if (error) throw error;
+  const actor = await getActor();
+  const data = actor ? await remindersOf(actor, { property: propertyId, withContract: true }) : [];
   return new Map(data.flatMap((r) => (r.contract_id ? [[r.contract_id, { due_on: r.due_on, repeat: r.repeat }]] : [])));
 });
 

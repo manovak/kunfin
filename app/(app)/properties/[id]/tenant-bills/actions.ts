@@ -9,7 +9,8 @@ import { contractTitle, syncContractReminder } from "@/lib/reminders";
 import { todayIso } from "@/lib/i18n/locale";
 import { addMonths, billMonths, costLastMonths, pickYear } from "@/lib/lease-rules";
 import { getFirstYear, getProperty } from "@/lib/properties";
-import { createClient } from "@/lib/supabase/server";
+import { addRow, changeRows, removeRows } from "@/lib/data/cost-writes";
+import { tried } from "@/lib/tried";
 import { parseTenantBill, parseUtility, type CostError } from "@/lib/validate";
 
 // done: saved, so its dialog closes; year: a saved bill's, so the tab shows that year.
@@ -53,16 +54,16 @@ export async function addUtility(propertyId: string, _state: BillFormState, form
   if (!(await openProperty(propertyId))) return { failed: true, ...state };
   const parsed = parseUtility(formData, await companyIds());
   if (!parsed.ok) return { errors: parsed.errors, ...state };
-  const supabase = await createClient();
+  const actor = { userId: (await requireEditor()).id };
   // Its company and customer number are its first provider (lib/providers.ts), which covers the time before too.
   const { company_id, customer_number, ...utility } = parsed.value;
-  const { data, error } = await supabase.from("utility").insert({ property_id: propertyId, ...utility }).select("id").single();
+  const { data: id, error } = await tried(() => addRow(actor, "utility", { property_id: propertyId, ...utility }));
   if (error) return { failed: true, ...state };
   if (company_id || customer_number) {
-    const first = { utility_id: data.id, valid_from: addMonths(todayIso(), 0), company_id, customer_number };
-    const { error: providerError } = await supabase.from("provider").insert(first);
+    const first = { utility_id: id, valid_from: addMonths(todayIso(), 0), company_id, customer_number };
+    const { error: providerError } = await tried(() => addRow(actor, "provider", first));
     if (providerError) {
-      await supabase.from("utility").delete().eq("id", data.id); // never a utility without the provider asked for
+      await removeRows(actor, "utility", { id }); // never a utility without the provider asked for
       return { failed: true, ...state };
     }
   }
@@ -75,10 +76,10 @@ export async function updateUtility(propertyId: string, utilityId: string, _stat
   if (!utility) return { failed: true, ...state };
   const parsed = parseUtility(formData, await companyIds());
   if (!parsed.ok) return { errors: parsed.errors, ...state };
-  const supabase = await createClient();
+  const actor = { userId: (await requireEditor()).id };
   // Its company and customer number change in its Provider section, from a month on (provider-actions.ts).
   const { kind, name, meter_number } = parsed.value;
-  const { error } = await supabase.from("utility").update({ kind, name, meter_number }).eq("id", utility.id);
+  const { error } = await tried(() => changeRows(actor, "utility", { id: utility.id }, { kind, name, meter_number }));
   if (error) return { failed: true, ...state };
   // Its contract reminder's title follows a new name.
   const t = messages((await requireEditor()).locale);
@@ -96,8 +97,8 @@ export async function stopUtility(propertyId: string, utilityId: string, _state:
   if (!utility) return { failed: true, values };
   const months = costLastMonths(utility.tenant_bill.map((bill) => ({ valid_from: bill.month })), todayIso());
   if (lastMonth && !months.includes(lastMonth)) return { errors: { lastMonth: "invalidMonth" }, values };
-  const supabase = await createClient();
-  const { error } = await supabase.from("utility").update({ last_month: lastMonth || null }).eq("id", utility.id);
+  const actor = { userId: (await requireEditor()).id };
+  const { error } = await tried(() => changeRows(actor, "utility", { id: utility.id }, { last_month: lastMonth || null }));
   if (error) return { failed: true, values };
   // Stopped, its contract no longer reminds; tracked on again, it does (lib/providers.ts contractReminder).
   const t = messages((await requireEditor()).locale);
@@ -112,9 +113,8 @@ export async function removeUtility(propertyId: string, utilityId: string) {
   const utility = await getUtility(propertyId, utilityId);
   if (!utility || utility.tenant_bill.length > 0) return;
   await removeItemDocuments(propertyId, { utility_id: utility.id }); // its documents go too
-  const supabase = await createClient();
-  const { error } = await supabase.from("utility").delete().eq("id", utilityId).eq("property_id", propertyId);
-  if (error) throw error;
+  const actor = { userId: (await requireEditor()).id };
+  await removeRows(actor, "utility", { id: utility.id });
   revalidatePath("/", "layout");
 }
 
@@ -124,8 +124,8 @@ export async function addTenantBill(propertyId: string, utilityId: string, _stat
   if (!utility) return { failed: true, ...state };
   const parsed = parseTenantBill(formData, await allowedMonths(propertyId));
   if (!parsed.ok) return { errors: parsed.errors, ...state };
-  const supabase = await createClient();
-  const { error } = await supabase.from("tenant_bill").insert({ utility_id: utility.id, ...parsed.value });
+  const actor = { userId: (await requireEditor()).id };
+  const { error } = await tried(() => addRow(actor, "tenant_bill", { utility_id: utility.id, ...parsed.value }));
   if (error) return { failed: true, ...state };
   return saved(parsed.value.month);
 }
@@ -136,8 +136,8 @@ export async function updateTenantBill(propertyId: string, billId: string, _stat
   if (!bill) return { failed: true, ...state };
   const parsed = parseTenantBill(formData, await allowedMonths(propertyId));
   if (!parsed.ok) return { errors: parsed.errors, ...state };
-  const supabase = await createClient();
-  const { error } = await supabase.from("tenant_bill").update(parsed.value).eq("id", bill.id);
+  const actor = { userId: (await requireEditor()).id };
+  const { error } = await tried(() => changeRows(actor, "tenant_bill", { id: bill.id }, parsed.value));
   if (error) return { failed: true, ...state };
   return saved(parsed.value.month);
 }
@@ -145,8 +145,7 @@ export async function updateTenantBill(propertyId: string, billId: string, _stat
 export async function removeTenantBill(propertyId: string, billId: string) {
   const bill = (await openProperty(propertyId)) ? await getTenantBill(propertyId, billId) : null;
   if (!bill) return;
-  const supabase = await createClient();
-  const { error } = await supabase.from("tenant_bill").delete().eq("id", bill.id);
-  if (error) throw error;
+  const actor = { userId: (await requireEditor()).id };
+  await removeRows(actor, "tenant_bill", { id: bill.id });
   revalidatePath("/", "layout");
 }
