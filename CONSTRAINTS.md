@@ -47,7 +47,7 @@ Every field that holds, or may hold, data about a person. A new one is added her
 | `utility.name` | A utility's own name | No | Labels a utility |
 | `document.name` | An uploaded file's name | Can be: file names often contain names | Shown in document lists; rename such files before uploading |
 
-Files are personal data too when they hold it: signed leases, handover records, ID card scans. They live only in the private bucket (G4, G5). Free-text fields (notes, reminder titles, the deposit note) can hold it as well, so keep them to what the property needs.
+Files are personal data too when they hold it: signed leases, handover records, ID card scans. They live only in private storage, opened only after the login and company check: the database's `stored_file` table (MySQL/MariaDB version, `lib/data/files.ts`), or the private bucket (Supabase version, G4, G5). Free-text fields (notes, reminder titles, the deposit note) can hold it as well, so keep them to what the property needs.
 
 ### Enforced
 

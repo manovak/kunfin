@@ -3,6 +3,7 @@ import type { Transaction, Updateable } from "kysely";
 import { db } from "../db/client.ts";
 import type { DB } from "../db/types.ts";
 import { NoAccess, Refused, requireCompany, requireRow, type Actor } from "./access.ts";
+import { moveStoredFile, removeStoredFiles } from "./files.ts";
 import { hasAmounts } from "./properties.ts";
 
 // Adding and changing properties and their extras (docs/property-types-extras.md), owners of the property's company
@@ -205,14 +206,18 @@ export async function addExtras(actor: Actor, mainId: string, extras: NewExtra[]
     });
 }
 
-// Some of a property's columns (a section of its Edit, its photo, its loan, Hide on "Finish setting up").
+// Some of a property's columns (a section of its Edit, its photo, its loan, Hide on "Finish setting up"). A new photo
+// must have been stored; the one it replaces (or removes) goes.
 export async function updateProperty(actor: Actor, id: string, values: PropertyValues): Promise<void> {
   await db()
     .transaction()
     .execute(async (tx) => {
       const saved = await lockProperty(tx, actor, id);
       if (values.currency !== undefined && values.currency !== saved.currency && (await hasAmounts(tx, id))) throw new Refused("KU003");
+      const newPhoto = values.photo_path !== undefined && values.photo_path !== saved.photo_path;
+      if (newPhoto && values.photo_path && !(await tx.selectFrom("stored_file").select("path").where("path", "=", values.photo_path).executeTakeFirst())) throw new NoAccess();
       await tx.updateTable("property").set(toColumns(values)).where("id", "=", id).execute();
+      if (newPhoto) await removeStoredFiles(tx, [saved.photo_path]);
       if (values.type !== undefined && values.type !== saved.type) {
         await checkUses(tx, id);
         await checkFit(tx, id);
@@ -298,7 +303,9 @@ export async function deleteProperty(actor: Actor, id: string): Promise<void> {
         }
         await tx.deleteFrom("property_use").where("property_id", "=", id).execute();
         await tx.deleteFrom("property_link").where("property_id", "=", id).execute();
+        const { photo_path } = await tx.selectFrom("property").select("photo_path").where("id", "=", id).executeTakeFirstOrThrow();
         await tx.deleteFrom("property").where("id", "=", id).execute();
+        await removeStoredFiles(tx, [photo_path]);
       });
   } catch (error) {
     // 1451: a row still refers to it (a lease, a cost, a bill, a document, a reminder, an extra's link).
@@ -398,8 +405,7 @@ export async function extraDocuments(actor: Actor, mainId: string, extraId: stri
     .execute();
 }
 
-// One such document's record moved to the extra, once its file is copied to path (the same file name in the extra's
-// folder). Only a document on the extra's last main property, marked with it and tied to nothing else, of an extra
+// One such document's record and its file moved to the extra: path is the same file name in the extra's folder. Only a document on the extra's last main property, marked with it and tied to nothing else, of an extra
 // now on its own and not archived.
 export async function moveExtraDocument(actor: Actor, documentId: string, path: string): Promise<void> {
   await db()
@@ -419,6 +425,7 @@ export async function moveExtraDocument(actor: Actor, documentId: string, path: 
       const slash = doc.path.indexOf("/");
       const tied = doc.contract_id || doc.maintenance_id || doc.lease_id || doc.expense_id || doc.utility_id;
       if (tied || doc.property_id !== last?.main_property_id || slash <= 0 || path !== `${extra.id}${doc.path.slice(slash)}`) throw new NoAccess();
+      await moveStoredFile(tx, doc.path, path);
       await tx.updateTable("document").set({ property_id: extra.id, extra_id: null, path }).where("id", "=", doc.id).execute();
     });
 }

@@ -1,9 +1,8 @@
 "use client";
 
-import { createClient } from "@supabase/supabase-js";
 import { useRef, useState, useTransition } from "react";
 import { prepareDocumentUpload, saveDocument, type DocumentLink } from "@/app/(app)/documents/actions";
-import { supabaseEnv } from "@/lib/supabase/env";
+import { sendFile } from "@/lib/upload";
 import { dropAreaClass, errorTextClass, smallButtonClass, xButtonClass } from "@/lib/ui";
 import { parseDocumentMeta } from "@/lib/validate";
 
@@ -17,15 +16,13 @@ function refusal(file: File, labels: Labels) {
   return checked.ok ? null : labels[checked.error].replace("{name}", file.name);
 }
 
-// Each file goes straight from the browser to private storage through a one-time upload address the server made for
-// it (the app's own requests are too small for PDFs on Vercel), then gets its row. A file that breaks a limit is left
+// Each file goes from the browser to kunfin's own storage, at the place the server picked for it (lib/upload.ts), then
+// gets its row. A file that breaks a limit is left
 // out and named with why; the others are still added. On a failed upload it stops: left holds that file and the rest.
 // note: the same one-line note on each (Add documents).
 // extraRefused: the extra they are for isn't the property's (Add documents' For select says so); none was added.
 export async function uploadDocuments(propertyId: string, link: DocumentLink, files: File[], labels: Labels, note = "") {
   const refused: string[] = [];
-  const { url, key } = supabaseEnv();
-  const storage = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } }).storage;
   for (const [index, file] of files.entries()) {
     const why = refusal(file, labels);
     if (why) {
@@ -39,8 +36,8 @@ export async function uploadDocuments(propertyId: string, link: DocumentLink, fi
       refused.push(labels[ticket.error].replace("{name}", file.name));
       continue;
     }
-    const sent = await storage.from("documents").uploadToSignedUrl(ticket.path, ticket.token, file, { contentType: file.type });
-    const saved = sent.error ? null : await saveDocument(propertyId, link, ticket.path, info, note);
+    const sent = await sendFile(ticket.path, file);
+    const saved = !sent ? null : await saveDocument(propertyId, link, ticket.path, info, note);
     if (saved && !saved.ok && saved.extraRefused) return { refused, left: files.slice(index), extraRefused: true };
     if (!saved?.ok) return { refused: [...refused, labels.failed], left: files.slice(index) };
   }

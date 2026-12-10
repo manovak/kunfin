@@ -6,10 +6,12 @@ import { requireEditor } from "@/lib/auth";
 import { getContract, getExpense, getUtility } from "@/lib/costs";
 import { getLease } from "@/lib/leases";
 import { getMaintenanceEntry } from "@/lib/maintenance";
-import { DOCUMENT_BUCKET, getDocument } from "@/lib/documents";
+import { addDocument, changeDocument, removeDocument as removeDocumentRow } from "@/lib/data/documents";
+import { discardUpload } from "@/lib/data/files";
+import { getDocument } from "@/lib/documents";
 import { extraRefusal } from "@/lib/extras";
 import { extraOf, getExtraParts, getProperty } from "@/lib/properties";
-import { createClient } from "@/lib/supabase/server";
+import { tried } from "@/lib/tried";
 import { isDocumentCategory, parseDocumentEdit, parseDocumentMeta } from "@/lib/validate";
 import type { CostFormState } from "../properties/[id]/bills/actions";
 
@@ -37,18 +39,14 @@ async function canAdd(propertyId: string, link: DocumentLink): Promise<boolean |
   return isDocumentCategory(link.category);
 }
 
-// Step 1: a one-time upload address, so the browser sends the file straight to storage
-// (requests through the app itself are limited to about 4.5 MB on Vercel).
+// Step 1: where the file goes, so the browser sends it there (lib/upload.ts sendFile; lib/data/files.ts checks who may).
 export async function prepareDocumentUpload(propertyId: string, link: DocumentLink, file: FileInfo) {
   const can = await canAdd(propertyId, link);
   if (can !== true) return { ok: false, error: "failed", extraRefused: can === "extra" } as const;
   const meta = parseDocumentMeta(file);
   if (!meta.ok) return meta;
   const path = `${propertyId}/${crypto.randomUUID()}.${meta.value.extension}`;
-  const supabase = await createClient();
-  const { data, error } = await supabase.storage.from(DOCUMENT_BUCKET).createSignedUploadUrl(path);
-  if (error) return { ok: false, error: "failed" } as const;
-  return { ok: true, path, token: data.token } as const;
+  return { ok: true, path } as const;
 }
 
 // Step 2, after the upload: the row that lists the file, with its one-line note if one was given (Add documents). The
@@ -59,8 +57,8 @@ export async function saveDocument(propertyId: string, link: DocumentLink, path:
   const meta = parseDocumentMeta(file);
   const expected = new RegExp(`^${propertyId}/[0-9a-f-]{36}\\.${meta.ok ? meta.value.extension : "-"}$`);
   if (!meta.ok || !expected.test(path)) return { ok: false } as const;
-  const supabase = await createClient();
-  const { error } = await supabase.from("document").insert({
+  const actor = { userId: (await requireEditor()).id };
+  const { error } = await tried(() => addDocument(actor, {
     property_id: propertyId,
     contract_id: link.contractId ?? null,
     maintenance_id: link.maintenanceId ?? null,
@@ -74,9 +72,9 @@ export async function saveDocument(propertyId: string, link: DocumentLink, path:
     size_bytes: meta.value.size_bytes,
     mime_type: meta.value.mime_type,
     note: note.trim() || null,
-  });
+  }));
   if (error) {
-    await supabase.storage.from(DOCUMENT_BUCKET).remove([path]); // don't keep a file nothing lists
+    await discardUpload(actor, path).catch(() => undefined); // don't keep a file nothing lists
     return { ok: false, extraRefused: error.code === "KU007" } as const;
   }
   revalidatePath("/", "layout");
@@ -97,14 +95,14 @@ export async function updateDocument(documentId: string, _state: CostFormState, 
   const parsed = parseDocumentEdit(formData, own);
   const extra = own ? await extraOf(property.id, formData, document.extra_id) : ({ ok: true, value: undefined } as const);
   if (!parsed.ok || !extra.ok) return { errors: parsed.ok ? {} : parsed.errors, extraRefused: !extra.ok, values };
-  const supabase = await createClient();
-  const { error } = await supabase.from("document").update({ ...parsed.value, ...(extra.value === undefined ? {} : { extra_id: extra.value }) }).eq("id", document.id);
+  const change = { ...parsed.value, ...(extra.value === undefined ? {} : { extra_id: extra.value }) };
+  const { error } = await tried(() => changeDocument({ userId: member.id }, document.id, change));
   if (error) return { ...extraRefusal(error), values };
   revalidatePath("/", "layout");
   return { done: true }; // its Edit dialog closes
 }
 
-// Owners, or whoever uploaded it. The file goes first, while its row still names the uploader (the storage rule).
+// Owners and editors; its file goes with it.
 export async function removeDocument(documentId: string) {
   const member = await requireEditor();
   const document = await getDocument(documentId);
@@ -112,10 +110,6 @@ export async function removeDocument(documentId: string) {
   const property = await getProperty(document.property_id);
   if (!property || property.archived_at) return;
   if (!canEdit(member)) return;
-  const supabase = await createClient();
-  const { error: fileError } = await supabase.storage.from(DOCUMENT_BUCKET).remove([document.path]);
-  if (fileError) throw fileError;
-  const { error } = await supabase.from("document").delete().eq("id", document.id);
-  if (error) throw error;
+  await removeDocumentRow({ userId: member.id }, document.id);
   revalidatePath("/", "layout");
 }

@@ -418,6 +418,15 @@ export interface SignInLink {
   used_at: ColumnType<Date | null, Date | string | null, Date | string | null>;
 }
 
+export interface StoredFile {
+  path: string;
+  content: Buffer;
+  mime_type: string;
+  size_bytes: number;
+  created_by: string;
+  created_at: ColumnType<Date, Date | string | undefined, Date | string>;
+}
+
 export interface Tenant {
   id: string;
   lease_id: string;
@@ -484,6 +493,7 @@ export interface DB {
   rent_payment: RentPayment;
   rent_period: RentPeriod;
   sign_in_link: SignInLink;
+  stored_file: StoredFile;
   tenant: Tenant;
   tenant_bill: TenantBill;
   utility: Utility;

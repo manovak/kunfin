@@ -8,10 +8,8 @@ import { listCompanies } from "@/lib/costs";
 import { archiveCompany as archiveCompanyRow, createCompany, deleteCompany as deleteCompanyRow, saveCompanySettings } from "@/lib/data/companies";
 import { addSupplier, removeSupplier, updateSupplier } from "@/lib/data/suppliers";
 import { UUID } from "@/lib/properties";
-import { DOCUMENT_BUCKET } from "@/lib/documents";
 import { isTimeZone } from "@/lib/i18n/locale";
 import { getOrganization } from "@/lib/organization";
-import { createClient } from "@/lib/supabase/server";
 import { findCatalogEntry } from "@/lib/supplier-catalog";
 import { MAX_DOCUMENT_BYTES, NAME_MAX, parseCompany, parseOrganization, type SupplierError } from "@/lib/validate";
 
@@ -121,8 +119,7 @@ export async function addFromCatalog(catalogKey: string): Promise<{ company?: Sa
 export type CompanyEditState = { error?: "required" | "tooLong"; failed?: boolean; name?: string; done?: boolean };
 
 // A company's name, logo and time zone, from its Edit in Settings → Companies. Owners of that company and administrators:
-// the database allows only them (an update it refuses changes no row, which counts as failed). A replaced or removed
-// logo's file goes.
+// lib/data allows only them. A replaced or removed logo's file goes (lib/data/companies.ts).
 export async function saveCompany(organizationId: string, _state: CompanyEditState, formData: FormData): Promise<CompanyEditState> {
   const member = await requireOwnerOf();
   const name = String(formData.get("name") ?? "");
@@ -131,7 +128,6 @@ export async function saveCompany(organizationId: string, _state: CompanyEditSta
   if (!parsed.name) return { error: "required", name };
   const zone = String(formData.get("timeZone") ?? "");
   if (!UUID.test(organizationId) || !isTimeZone(zone)) return { failed: true, name };
-  // A replaced logo's old file stays until files move to kunfin's own storage (they still live in Supabase).
   const result = await saveCompanySettings({ userId: member.id }, organizationId, {
     name: parsed.name,
     time_zone: zone,
@@ -142,17 +138,13 @@ export async function saveCompany(organizationId: string, _state: CompanyEditSta
   return { done: true };
 }
 
-// Step 1 of a logo: a one-time upload address, so the browser sends the picture (already shrunk) straight to private
-// storage; the dialog then saves the path. png: keep a PNG a PNG (a transparent background stays transparent).
+// Step 1 of a logo: where it goes, so the browser sends the picture (already shrunk) there (lib/upload.ts); the dialog
+// then saves the path. png: keep a PNG a PNG (a transparent background stays transparent).
 // shortcut: a logo uploaded in a dialog that is then cancelled stays in storage unused; clean up if that ever adds up.
 export async function prepareLogoUpload(size: number, png: boolean) {
   await requireOwnerOf();
   if (!Number.isInteger(size) || size < 1 || size > MAX_DOCUMENT_BYTES) return { ok: false } as const;
-  const path = `organization/${crypto.randomUUID()}.${png ? "png" : "jpg"}`;
-  const supabase = await createClient();
-  const { data, error } = await supabase.storage.from(DOCUMENT_BUCKET).createSignedUploadUrl(path);
-  if (error) return { ok: false } as const;
-  return { ok: true, path, token: data.token } as const;
+  return { ok: true, path: `organization/${crypto.randomUUID()}.${png ? "png" : "jpg"}` } as const;
 }
 
 export type NewCompanyState = { error?: "required" | "tooLong" | "full" | "failed"; name?: string; done?: boolean };
@@ -195,7 +187,6 @@ export async function archiveCompany(organizationId: string, archive: boolean) {
 export async function deleteCompany(organizationId: string) {
   const member = await requireAdmin();
   if (!UUID.test(organizationId)) redirect(companiesPage("failed"));
-  // Its logo's file stays until files move to kunfin's own storage (they still live in Supabase).
   const result = await deleteCompanyRow({ userId: member.id }, organizationId).catch(() => ({ error: "failed" as const }));
   revalidatePath("/", "layout");
   redirect(companiesPage(result.error, organizationId));
