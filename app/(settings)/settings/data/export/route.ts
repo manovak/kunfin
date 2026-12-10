@@ -8,7 +8,7 @@ import { extraName, withExtraName } from "@/lib/extras";
 import { listCompanyAll, UUID } from "@/lib/properties";
 import { getResultInput } from "@/lib/property-result";
 import { yearResult } from "@/lib/result";
-import { createClient } from "@/lib/supabase/server";
+import { listCompanies } from "@/lib/data/companies";
 import { xlsx } from "@/lib/xlsx";
 
 const GROUPS = ["rental", "home", "idle"] as const; // every use is in one, so together they are all its amounts
@@ -22,9 +22,7 @@ export async function GET(request: Request) {
   const company = query.get("company") ?? "";
   const year = query.get("year") ?? "";
   if (!UUID.test(company) || !/^\d{4}$/.test(year)) return new Response("Bad request", { status: 400 });
-  const supabase = await createClient();
-  const { data: organization, error } = await supabase.from("organization").select("id, name").eq("id", company).maybeSingle();
-  if (error) throw error;
+  const organization = (await listCompanies({ userId: member.id })).find((o) => o.id === company);
   if (!organization) return new Response("Not found", { status: 404 });
 
   const { settings: t, result: r, property: tp } = messages(member.locale);

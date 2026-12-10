@@ -151,3 +151,8 @@ export async function requireRow(actor: Actor, table: CompanyTable, id: string, 
   await requireCompany(actor, organizationId, need);
   return organizationId;
 }
+
+// What only administrators do across every company (Settings → Backup & Export: storage, exports, people's data).
+export async function requireAdmin(actor: Actor): Promise<void> {
+  if (!(await memberOf(actor))?.is_admin) throw new NoAccess();
+}

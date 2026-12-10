@@ -1,7 +1,7 @@
-import type { Kysely, Transaction } from "kysely";
+import { sql, type Kysely, type Transaction } from "kysely";
 import { db } from "../db/client.ts";
 import type { DB } from "../db/types.ts";
-import { NoAccess, Refused, requireRow, requireSomewhere, type Actor } from "./access.ts";
+import { NoAccess, Refused, requireAdmin, requireRow, requireSomewhere, type Actor } from "./access.ts";
 
 // Uploaded files, kept in the database (stored_file, db/migrations/0003_files.sql). A file is reached only through the
 // row that names it, so who may read or write one is who may read or change that row:
@@ -130,4 +130,26 @@ export async function removeStoredFiles(ex: Kysely<DB> | Transaction<DB>, paths:
 
 export async function moveStoredFile(tx: Transaction<DB>, from: string, to: string): Promise<void> {
   await tx.updateTable("stored_file").set({ path: to }).where("path", "=", from).execute();
+}
+
+// Which of these paths have a stored file (a document listed whose file is missing is left out of a download).
+export async function storedAmong(actor: Actor, paths: string[]): Promise<Set<string>> {
+  await requireSomewhere(actor, "view");
+  if (paths.length === 0) return new Set();
+  return new Set((await db().selectFrom("stored_file").select("path").where("path", "in", paths).execute()).map((f) => f.path));
+}
+
+// How much kunfin keeps (Settings → Backup & Export, administrators): its data's size (the files' table left out) and
+// its files' count and size.
+export async function storageUsage(actor: Actor): Promise<{ data_bytes: number; file_bytes: number; files: number }> {
+  await requireAdmin(actor);
+  const [tables, files] = await Promise.all([
+    db()
+      .selectFrom(sql<{ table_name: string; size: number }>`(select table_name, data_length + index_length as size from information_schema.tables where table_schema = database())`.as("t"))
+      .select(sql<number>`coalesce(sum(size), 0)`.as("bytes"))
+      .where("table_name", "<>", "stored_file")
+      .executeTakeFirstOrThrow(),
+    db().selectFrom("stored_file").select([sql<number>`count(*)`.as("files"), sql<number>`coalesce(sum(size_bytes), 0)`.as("bytes")]).executeTakeFirstOrThrow(),
+  ]);
+  return { data_bytes: Number(tables.bytes), file_bytes: Number(files.bytes), files: Number(files.files) };
 }

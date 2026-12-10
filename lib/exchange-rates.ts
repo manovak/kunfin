@@ -1,6 +1,7 @@
 import { todayIso } from "@/lib/i18n/locale";
 import { ECB_CURRENCIES, FIXED_RATES, OTHER_CURRENCIES, parseCurrencyApi, parseFrankfurter, type Rates } from "@/lib/rates";
-import { createClient } from "@/lib/supabase/server";
+import { getActor } from "@/lib/auth";
+import { latestRates, storeRates } from "@/lib/data/rates";
 
 // The European Central Bank's reference rates, per euro (Frankfurter: free, no key).
 const FRANKFURTER = `https://api.frankfurter.dev/v1/latest?base=EUR&symbols=${ECB_CURRENCIES.join(",")}`;
@@ -31,11 +32,10 @@ async function ask(url: string): Promise<unknown> {
 export async function getRates(currencies: string[]): Promise<{ rates: Rates; asOf: string | null }> {
   const fetched: string[] = [...ECB_CURRENCIES, ...OTHER_CURRENCIES].filter((code) => currencies.includes(code));
   if (fetched.length === 0) return { rates: FIXED_RATES, asOf: null };
-  const supabase = await createClient();
+  const actor = await getActor();
+  if (!actor) return { rates: FIXED_RATES, asOf: null };
   const today = todayIso();
-  const { data, error: readError } = await supabase.from("latest_rate").select("currency, day, per_eur");
-  if (readError) throw readError;
-  let stored = data;
+  let stored = await latestRates(actor);
   const stale = (codes: readonly string[]) => codes.some((code) => fetched.includes(code) && !stored.some((r) => r.currency === code && r.day === today));
   const [ecb, other] = await Promise.all([
     stale(ECB_CURRENCIES) ? ask(FRANKFURTER).then(parseFrankfurter) : {},
@@ -45,8 +45,7 @@ export async function getRates(currencies: string[]): Promise<{ rates: Rates; as
   const rows = [...rowsOf(ecb, "ecb"), ...rowsOf(other, "currency-api")];
   if (rows.length > 0) {
     // Another visit may have stored today's meanwhile: a stored rate stays as it is.
-    const { error } = await supabase.from("exchange_rate").upsert(rows, { ignoreDuplicates: true });
-    if (error) throw error;
+    await storeRates(actor, rows);
     // The fresh rates replace the older ones here, not by reading again: within one page render Next.js answers a
     // repeated identical read from memory, so a second read would still show the rates from before.
     stored = [...stored.filter((r) => !rows.some((fresh) => fresh.currency === r.currency)), ...rows];
