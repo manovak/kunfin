@@ -7,15 +7,8 @@ import { firstCompany, startCard, type StartStep } from "@/lib/getting-started";
 import type { Messages } from "@/lib/i18n/en";
 import { listOwnedOrganizations } from "@/lib/organization";
 import { canOwn } from "@/lib/roles";
-import { createClient } from "@/lib/supabase/server";
+import { startProgress } from "@/lib/data/reminders";
 import { cardClass, cardHeaderClass, rowClass, secondaryButtonClass, sectionTitleClass, textLinkClass } from "@/lib/ui";
-
-// How many rows a query finds (head only: nothing is read).
-const any = async (query: PromiseLike<{ count: number | null; error: unknown }>) => {
-  const { count, error } = await query;
-  if (error) throw error;
-  return (count ?? 0) > 0;
-};
 
 // The how-to behind each step's "How ›" (lib/help.ts EMPTY_HOW_TOS).
 const HOW_TO = { property: "property", lease: "lease", cost: "fixedCost", member: "invite", backup: "backup" } as const satisfies Record<StartStep, string>;
@@ -27,17 +20,8 @@ const HOW_TO = { property: "property", lease: "lease", cost: "fixedCost", member
 export async function GettingStarted({ member, t, propertyIds }: { member: Member; t: Messages["home"]["start"]; propertyIds: string[] }) {
   if (member.gettingStartedHidden || !canOwn(member)) return null;
   if (firstCompany(await listOwnedOrganizations(member.id, member.isAdmin))?.id !== member.organizationId) return null;
-  const supabase = await createClient();
-  const head = { count: "exact", head: true } as const;
-  const some = propertyIds.length > 0;
-  const [lease, home, cost, others, backup] = await Promise.all([
-    some && any(supabase.from("lease").select("id", head).in("property_id", propertyIds)),
-    some && any(supabase.from("home_lease").select("id", head).in("property_id", propertyIds)),
-    some && any(supabase.from("contract").select("id", head).in("property_id", propertyIds).neq("kind", "insurance")),
-    any(supabase.from("membership").select("user_id", head).eq("organization_id", member.organizationId).neq("user_id", member.id)),
-    member.isAdmin && any(supabase.from("backup_log").select("id", head)),
-  ]);
-  const steps = startCard({ property: some, lease: lease || home, cost, member: others, backup }, member.isAdmin, false);
+  const { lease, cost, others, backup } = await startProgress({ userId: member.id }, member.organizationId, propertyIds);
+  const steps = startCard({ property: propertyIds.length > 0, lease, cost, member: others, backup }, member.isAdmin, false);
   if (!steps) return null;
   const how = await Promise.all(steps.map(({ step, done }) => (done ? null : emptyHowTo(HOW_TO[step]))));
   return (

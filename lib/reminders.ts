@@ -2,6 +2,7 @@ import { cache } from "react";
 import { aheadItems, attentionItems, attentionTone, type AttentionItem } from "@/lib/attention";
 import { getActor, getMember, type Member } from "@/lib/auth";
 import { addRow, changeRows, remindersOf, removeRows } from "@/lib/data/cost-writes";
+import { doneReminders, openDates, openReminder } from "@/lib/data/reminders";
 import { calendarItems, type CalendarItem } from "@/lib/calendar";
 import { todayIso } from "@/lib/i18n/locale";
 import { costEndsOn } from "@/lib/lease-rules";
@@ -11,7 +12,6 @@ import { listCancelledDeposits, listLeasesWithRent, listTenantReviews } from "@/
 import { getOrganization } from "@/lib/organization";
 import { listCompanyProperties, UUID } from "@/lib/properties";
 import { contractReminder } from "@/lib/providers";
-import { createClient } from "@/lib/supabase/server";
 import type { Tables } from "@/lib/supabase/database.types";
 import { canEdit } from "@/lib/roles";
 
@@ -23,14 +23,9 @@ export const canEditReminder = (member: Pick<Member, "role">) => canEdit(member)
 // An open reminder (a done one is only reopened from the Done list), or null.
 export const getOpenReminder = cache(async (id: string): Promise<Reminder | null> => {
   if (!UUID.test(id)) return null;
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("reminder").select("*").eq("id", id).is("done_at", null).maybeSingle();
-  if (error) throw error;
-  return data;
+  const actor = await getActor();
+  return actor ? openReminder(actor, id) : null;
 });
-
-// notes: for the Edit dialog; provider(utility_id): a contract reminder's utility, else a fixed cost's (its tab).
-const REMINDER_FIELDS = "id, property_id, contract_id, maintenance_id, provider_id, provider(utility_id), title, due_on, starts_on, repeat, notes, created_by, extra_id";
 
 // The contract reminder of a utility's or fixed cost's providers, made to match lib/providers.ts contractReminder:
 // its latest provider's contract, the notice before its end; any other of its providers' is removed. A new date moves
@@ -75,16 +70,10 @@ export const getCostReminders = cache(async (propertyId: string): Promise<Map<st
 // for all properties): open reminders, insurance policies with a renewal date, leases with their rents, and cancelled
 // leases with a paid deposit still to refund, and rented homes' agreements (their rent due).
 // Every open reminder and running insurance policy you can see, read once per request; getSources picks a company's.
+// (lib/data/reminders.ts: running policies only, an ended one no longer renews.)
 const openRows = cache(async () => {
-  const supabase = await createClient();
-  const [reminders, policies] = await Promise.all([
-    supabase.from("reminder").select(`${REMINDER_FIELDS}, organization_id, contract(last_month)`).is("done_at", null),
-    // Running policies only: an ended one (last month set) no longer renews.
-    supabase.from("contract").select("id, property_id, renewal_date, company(name)").eq("kind", "insurance").is("last_month", null).not("renewal_date", "is", null),
-  ]);
-  if (reminders.error) throw reminders.error;
-  if (policies.error) throw policies.error;
-  return { reminders: reminders.data, policies: policies.data };
+  const actor = await getActor();
+  return actor ? openDates(actor) : { reminders: [], policies: [] };
 });
 
 // A company's (by default the one you are in): its reminders, and what its properties bring.
@@ -140,26 +129,15 @@ export const getPropertyAhead = cache(async (propertyId: string): Promise<Attent
 
 // The calendar from `from` to `to`: everything with a date, plus the reminders done on those days.
 export const getCalendar = cache(async (from: string, to: string): Promise<CalendarItem[]> => {
-  const supabase = await createClient();
-  const [sources, done] = await Promise.all([
-    getSources(),
-    supabase.from("reminder").select(REMINDER_FIELDS).eq("organization_id", (await getOrganization()).id).not("done_at", "is", null).gte("due_on", from).lte("due_on", to),
-  ]);
-  if (done.error) throw done.error;
-  return calendarItems({ ...sources, open: sources.reminders, done: done.data.filter(sources.open) }, from, to, todayIso());
+  const actor = await getActor();
+  const [sources, done] = await Promise.all([getSources(), actor ? doneReminders(actor, (await getOrganization()).id, { from, to }) : []]);
+  return calendarItems({ ...sources, open: sources.reminders, done: done.filter(sources.open) }, from, to, todayIso());
 });
 
 // The Done list, newest first, with who ticked each one off.
 // shortcut: the latest 100 only; add paging if the list ever needs more.
 export const getDoneReminders = cache(async () => {
-  const supabase = await createClient();
-  const [done, members] = await Promise.all([
-    supabase.from("reminder").select("*").eq("organization_id", (await getOrganization()).id).not("done_at", "is", null).order("done_at", { ascending: false }).limit(100),
-    supabase.from("member").select("user_id, display_name"),
-  ]);
-  if (done.error) throw done.error;
-  if (members.error) throw members.error;
-  const names = new Map(members.data.map((m) => [m.user_id, m.display_name]));
   // doneByFormer: ticked off by someone whose account was deleted since (Delete my account): shown as Former member.
-  return done.data.map((r) => ({ ...r, doneByName: (r.done_by && names.get(r.done_by)) || null, doneByFormer: !!r.done_by && !names.has(r.done_by) }));
+  const actor = await getActor();
+  return actor ? doneReminders(actor, (await getOrganization()).id, { limit: 100 }) : [];
 });
