@@ -6,7 +6,9 @@ import { extraRefusal } from "@/lib/extras";
 import { extraOf, listProperties } from "@/lib/properties";
 import { canEditReminder, getOpenReminder } from "@/lib/reminders";
 import { getOrganization } from "@/lib/organization";
-import { createClient } from "@/lib/supabase/server";
+import { Refused } from "@/lib/data/access";
+import * as writes from "@/lib/data/reminder-writes";
+import { tried } from "@/lib/tried";
 import { parseReminder } from "@/lib/validate";
 import type { CostFormState } from "../properties/[id]/bills/actions";
 
@@ -38,13 +40,14 @@ function saved(): CostFormState {
 // Any member adds reminders.
 export async function addReminder(_state: CostFormState, formData: FormData): Promise<CostFormState> {
   const state = typed(formData);
-  await requireEditor();
+  const member = await requireEditor();
   const parsed = parseReminder(formData, await activePropertyIds());
   // For: the property picked itself, or one of its extras.
   const extra = await extraOf(parsed.ok ? parsed.value.property_id : null, formData);
   if (!parsed.ok || !extra.ok) return { errors: parsed.ok ? {} : parsed.errors, extraRefused: !extra.ok, ...state };
-  const supabase = await createClient();
-  const { error } = await supabase.from("reminder").insert({ ...parsed.value, extra_id: extra.value ?? null, organization_id: (await getOrganization()).id });
+  const values = { ...parsed.value, extra_id: extra.value ?? null };
+  const organizationId = (await getOrganization()).id;
+  const { error } = await tried(() => writes.addReminder({ userId: member.id }, organizationId, values));
   if (error) return { ...extraRefusal(error), ...state };
   return saved();
 }
@@ -59,9 +62,9 @@ export async function updateReminder(reminderId: string, _state: CostFormState, 
   const same = parsed.ok && parsed.value.property_id === reminder.property_id;
   const extra = await extraOf(parsed.ok ? parsed.value.property_id : null, formData, same ? reminder.extra_id : null);
   if (!parsed.ok || !extra.ok) return { errors: parsed.ok ? {} : parsed.errors, extraRefused: !extra.ok, ...state };
-  const supabase = await createClient();
   const extra_id = extra.value === undefined ? (same ? reminder.extra_id : null) : extra.value;
-  const { error } = await supabase.from("reminder").update({ ...parsed.value, extra_id }).eq("id", reminder.id);
+  const values = { ...parsed.value, extra_id };
+  const { error } = await tried(async () => writes.updateReminder({ userId: (await requireEditor()).id }, reminder.id, values));
   if (error) return { ...extraRefusal(error), ...state };
   return saved();
 }
@@ -70,26 +73,24 @@ export async function updateReminder(reminderId: string, _state: CostFormState, 
 export async function deleteReminder(reminderId: string) {
   const reminder = await editable(reminderId);
   if (!reminder) return;
-  const supabase = await createClient();
-  const { error } = await supabase.from("reminder").delete().eq("id", reminder.id);
-  if (error) throw error;
+  await writes.deleteReminder({ userId: (await requireEditor()).id }, reminder.id);
   revalidatePath("/", "layout");
 }
 
-// Done and Undo, by any member, through the database functions. P0001 is their own refusal (already done, or not
-// the latest done time); a second click then simply changes nothing.
+// Done and Undo, by owners and editors (lib/data/reminder-writes.ts). Its refusals (on an archived property, or not
+// the latest done time) change nothing.
 export async function completeReminder(reminderId: string) {
-  await requireEditor();
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("complete_reminder", { p_id: reminderId });
-  if (error && error.code !== "P0001") throw error;
+  const member = await requireEditor();
+  await writes.completeReminder({ userId: member.id }, reminderId).catch(refusedIsFine);
   revalidatePath("/", "layout");
 }
 
 export async function reopenReminder(reminderId: string) {
-  await requireEditor();
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("reopen_reminder", { p_id: reminderId });
-  if (error && error.code !== "P0001") throw error;
+  const member = await requireEditor();
+  await writes.reopenReminder({ userId: member.id }, reminderId).catch(refusedIsFine);
   revalidatePath("/", "layout");
 }
+
+const refusedIsFine = (error: unknown) => {
+  if (!(error instanceof Refused)) throw error;
+};
