@@ -4,7 +4,7 @@ import { requireMember } from "@/lib/auth";
 import { messages } from "@/lib/i18n";
 import { plural } from "@/lib/i18n/locale";
 import { getOrganization, listOrganizations, logoSrc, shownName } from "@/lib/organization";
-import { createClient } from "@/lib/supabase/server";
+import { activeMainProperties } from "@/lib/data/properties";
 import {
   cardClass,
   cardHeaderClass,
@@ -43,13 +43,7 @@ export default async function NotificationsPage() {
   const member = await requireMember();
   const { settings: t } = messages(member.locale);
   const n = t.notifications;
-  const supabase = await createClient();
-  const [all, current, properties] = await Promise.all([
-    listOrganizations(),
-    getOrganization(),
-    supabase.from("property").select("organization_id").is("archived_at", null).is("main_property_id", null), // extras not counted
-  ]);
-  if (properties.error) throw properties.error;
+  const [all, current, properties] = await Promise.all([listOrganizations(), getOrganization(), activeMainProperties({ userId: member.id })]); // extras not counted
   const companies = all.filter((o) => !o.archived_at);
   const value = "min-w-0 flex-1";
   const hint = "block text-sm font-normal text-muted";
@@ -173,7 +167,7 @@ export default async function NotificationsPage() {
             </div>
             {companies.map((company) => {
               const name = shownName(company) || "—";
-              const count = properties.data.filter((p) => p.organization_id === company.id).length;
+              const count = properties.filter((p) => p.organization_id === company.id).length;
               return (
                 <label key={company.id} className={`${settingRowClass} flex-nowrap`}>
                   <CompanyTile

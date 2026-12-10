@@ -2,12 +2,13 @@ import { headers } from "next/headers";
 import { ConfirmButton } from "@/components/form-parts";
 import { colorOf } from "@/components/company-tile";
 import { requireMember } from "@/lib/auth";
-import { feedEventsOf } from "@/lib/calendar-link";
+import { myFeedEvents } from "@/lib/calendar-link";
+import { myCalendarFeed } from "@/lib/data/calendar";
+import { activeMainProperties } from "@/lib/data/properties";
 import { messages } from "@/lib/i18n";
 import { formatDate, todayIso } from "@/lib/i18n/locale";
 import { listOrganizations, logoSrc, shownName } from "@/lib/organization";
 import { listPropertyUses } from "@/lib/properties";
-import { createClient } from "@/lib/supabase/server";
 import { buttonClass, cardClass, cardHeaderClass, dangerButtonClass, noteClass, rowClass, secondaryButtonClass, sectionTitleClass, statusTagClass, tagClass } from "@/lib/ui";
 import { propertyUseOn } from "@/lib/uses";
 import { nameOfUse } from "@/lib/use-name";
@@ -30,13 +31,8 @@ export default async function CalendarPage() {
   const member = await requireMember();
   const { settings, common, property: tp } = messages(member.locale);
   const t = settings.calendar;
-  const supabase = await createClient();
-  const { data: feed, error } = await supabase
-    .from("calendar_feed")
-    .select("user_id, token, kinds, skipped_property_ids, add_new, choices_saved_at, last_read_at")
-    .eq("user_id", member.id)
-    .maybeSingle();
-  if (error) throw error;
+  const actor = { userId: member.id };
+  const feed = await myCalendarFeed(actor);
 
   if (!feed) {
     return (
@@ -70,10 +66,9 @@ export default async function CalendarPage() {
   const [all, uses, properties, preview] = await Promise.all([
     listOrganizations(),
     listPropertyUses(),
-    supabase.from("property").select("id, organization_id, street, type").is("archived_at", null).is("main_property_id", null).order("street"),
-    feedEventsOf(feed),
+    activeMainProperties(actor),
+    myFeedEvents(actor, feed),
   ]);
-  if (properties.error) throw properties.error;
   const today = todayIso();
   const companies: CompanyChoice[] = all
     .filter((o) => !o.archived_at)
@@ -82,7 +77,7 @@ export default async function CalendarPage() {
       name: shownName(o) || "—",
       logo: logoSrc({ slug: o.slug, logoPath: o.logo_path }),
       color: colorOf(all, o.id),
-      properties: properties.data
+      properties: properties
         .filter((p) => p.organization_id === o.id)
         .map((p) => ({ id: p.id, street: p.street, use: nameOfUse(tp, propertyUseOn(uses.get(p.id) ?? [], today), p.type) })),
     }));
