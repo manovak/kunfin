@@ -2,7 +2,8 @@
 
 import { requireAdmin } from "@/lib/auth";
 import { getCosts, getUtilities } from "@/lib/costs";
-import { DOCUMENT_BUCKET, getDocuments } from "@/lib/documents";
+import { storedAmong } from "@/lib/data/files";
+import { getDocuments } from "@/lib/documents";
 import { messages } from "@/lib/i18n";
 import { todayIso } from "@/lib/i18n/locale";
 import { getLeases } from "@/lib/leases";
@@ -11,7 +12,6 @@ import { extraName, extraTag } from "@/lib/extras";
 import { getExtraParts, listCompanyAll, UUID } from "@/lib/properties";
 import { getResultInput } from "@/lib/property-result";
 import { yearResult } from "@/lib/result";
-import { createClient } from "@/lib/supabase/server";
 import { zipEntries, type YearDocument } from "@/lib/year-documents";
 
 const GROUPS = ["rental", "home", "idle"] as const;
@@ -19,8 +19,8 @@ const GROUPS = ["rental", "home", "idle"] as const;
 // Documents for a year (Settings → Backup & Export, administrators): one company's documents that go with the year's
 // figures: a one-off cost's or a maintenance job's when it is dated that year, a lease's when it ran that year, a fixed
 // cost's or insurance's when it counted that year, a utility's when it has a bill that year, and any other added that
-// year. Each comes as a signed link the browser downloads itself (as the backup's files: Vercel limits responses to
-// about 4.5 MB), with its name in the ZIP (lib/year-documents.ts).
+// year. Each comes as its own address (/documents/<id>, which checks the login), downloaded by the browser one by one
+// into the ZIP under its name there (lib/year-documents.ts). A document whose file is missing is counted, not listed.
 export async function prepareYearDocuments(company: string, year: string): Promise<{ files: { entry: string; url: string }[]; missing: number }> {
   const member = await requireAdmin();
   if (!UUID.test(company) || !/^\d{4}$/.test(year)) return { files: [], missing: 0 };
@@ -52,7 +52,7 @@ export async function prepareYearDocuments(company: string, year: string): Promi
       return documents.flatMap((doc): YearDocument[] => {
         const added = todayIso(new Date(doc.created_at));
         const extra = extraTag(parts, doc.extra_id ?? itemExtra.get(doc.contract_id ?? doc.expense_id ?? doc.maintenance_id ?? ""), common.extras.extra) ?? (property.main_property_id ? extraName(property, tp.types) : property.name); // an extra's own: by its type while linked (one linked from on its own has no name)
-        const keep = (date: string, kind: string) => [{ path: doc.path, name: doc.name, property: property.street, date, kind, extra }];
+        const keep = (date: string, kind: string) => [{ path: doc.path, name: doc.name, property: property.street, date, kind, extra, id: doc.id }];
         if (doc.expense_id) {
           const on = expense.get(doc.expense_id);
           return inYear(on) ? keep(on, d.oneOffCosts) : [];
@@ -81,15 +81,11 @@ export async function prepareYearDocuments(company: string, year: string): Promi
 
   const entries = zipEntries(perProperty.flat());
   if (entries.length === 0) return { files: [], missing: 0 };
-  const supabase = await createClient();
-  const paths = entries.map((e) => e.path);
-  // Ten minutes, enough to download every file one after another; still short-lived.
-  const signed = await supabase.storage.from(DOCUMENT_BUCKET).createSignedUrls(paths, 600);
-  if (signed.error) throw signed.error;
-  const urls = new Map(signed.data.flatMap((s) => (s.signedUrl && s.path ? [[s.path, s.signedUrl] as const] : [])));
+  const all = perProperty.flat();
+  const present = await storedAmong({ userId: member.id }, entries.map((e) => e.path));
   const files = entries.flatMap((e) => {
-    const url = urls.get(e.path);
-    return url ? [{ entry: e.entry, url }] : [];
+    const id = all.find((d) => d.path === e.path)?.id;
+    return id && present.has(e.path) ? [{ entry: e.entry, url: `/documents/${id}?download` }] : [];
   });
   return { files, missing: entries.length - files.length };
 }

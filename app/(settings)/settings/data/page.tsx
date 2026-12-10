@@ -10,7 +10,9 @@ import { listTenantReviews } from "@/lib/leases";
 import { getOrganization } from "@/lib/organization";
 import { listPeople } from "@/lib/person-data";
 import { isEmptyCopy } from "@/lib/properties";
-import { createClient } from "@/lib/supabase/server";
+import { listCompanies } from "@/lib/data/companies";
+import { storageUsage } from "@/lib/data/files";
+import { directory } from "@/lib/data/people";
 import { dueBy } from "@/lib/tenant-review";
 import { cardClass, noteClass, sectionTitleClass, settingLabelClass, settingRowClass, textLinkClass } from "@/lib/ui";
 import { BackupButton } from "../backup-button";
@@ -32,12 +34,12 @@ export default async function DataPage({ searchParams }: PageProps<"/settings/da
   const member = await requireAdmin();
   const { settings: t, reminders } = messages(member.locale);
   const b = t.backup;
-  const supabase = await createClient();
+  const actor = { userId: member.id };
   const [empty, last, usage, organizations, current, reviews, query, people] = await Promise.all([
     isEmptyCopy(),
     getLastBackup(),
-    supabase.rpc("storage_usage").single(),
-    supabase.from("organization").select("id, name").order("name"),
+    storageUsage(actor),
+    listCompanies(actor),
     getOrganization(),
     listTenantReviews(),
     searchParams,
@@ -45,10 +47,8 @@ export default async function DataPage({ searchParams }: PageProps<"/settings/da
   ]);
   // Former tenants due now or within the reminders' 30 days (every company); ?review=tenants opens them (Needs attention).
   const due = dueBy(reviews, addDays(todayIso(), 30));
-  if (usage.error) throw usage.error;
-  if (organizations.error) throw organizations.error;
   // Export: every company (an archived one's past years too), this one first picked; this year and the 9 before, last year picked.
-  const companies = organizations.data.map((o) => ({ id: o.id, name: o.name ?? process.env.ORG_NAME ?? "—" }));
+  const companies = [...organizations].sort((a, b) => (a.name ?? "").localeCompare(b.name ?? "")).map((o) => ({ id: o.id, name: o.name ?? process.env.ORG_NAME ?? "—" }));
   const thisYear = Number(todayIso().slice(0, 4));
   const years = Array.from({ length: 10 }, (_, i) => String(thisYear - i));
   const value = "min-w-0 flex-1";
@@ -56,8 +56,7 @@ export default async function DataPage({ searchParams }: PageProps<"/settings/da
 
   let lastLine = b.last.none;
   if (last) {
-    const { data: people, error } = await supabase.rpc("member_directory");
-    if (error) throw error;
+    const people = await directory(actor);
     const person = people.find((p) => p.user_id === last.created_by);
     const day = todayIso(new Date(last.created_at));
     const ago = daysUntil(todayIso(), day);
@@ -184,7 +183,7 @@ export default async function DataPage({ searchParams }: PageProps<"/settings/da
           <div className={settingRowClass}>
             <span className={settingLabelClass}>{t.storage.data}</span>
             <span className={value}>
-              <span className="font-semibold tabular-nums">{formatSize(member.locale, usage.data.data_bytes)}</span>
+              <span className="font-semibold tabular-nums">{formatSize(member.locale, usage.data_bytes)}</span>
               <span className={hint}>{t.storage.dataHint}</span>
             </span>
           </div>
@@ -192,7 +191,7 @@ export default async function DataPage({ searchParams }: PageProps<"/settings/da
             <span className={settingLabelClass}>{t.storage.files}</span>
             <span className={value}>
               <span className="font-semibold tabular-nums">
-                {plural(member.locale, usage.data.files, t.storage.count).replace("{size}", formatSize(member.locale, usage.data.file_bytes))}
+                {plural(member.locale, usage.files, t.storage.count).replace("{size}", formatSize(member.locale, usage.file_bytes))}
               </span>
               <span className={hint}>{t.storage.filesHint}</span>
             </span>

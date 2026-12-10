@@ -2,7 +2,8 @@
 // by its date and kind (with the extra it is for, under its main property: "Insurance · Parking 1"), then its own name
 // ("Gundulićeva 12/2025-03-15 Insurance - policy.pdf"); characters a file name can't hold become spaces, and a name
 // that is taken gets " (2)". Plain, so tested.
-export type YearDocument = { path: string; name: string; property: string; date: string; kind: string; extra?: string | null };
+// id: the document's, for its address (/documents/<id>).
+export type YearDocument = { path: string; name: string; property: string; date: string; kind: string; extra?: string | null; id?: string };
 
 const clean = (text: string) =>
   text
