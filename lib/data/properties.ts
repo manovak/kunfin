@@ -41,6 +41,20 @@ export async function propertyLinks(actor: Actor, propertyId: string): Promise<{
   return db().selectFrom("property_link").select(["main_property_id", "valid_from"]).where("property_id", "=", propertyId).execute();
 }
 
+// The active main properties of every company the actor can see, by street (Settings → Calendar, Notifications).
+export async function activeMainProperties(actor: Actor) {
+  const ids = await visibleCompanies(actor);
+  if (ids.length === 0) return [];
+  return db()
+    .selectFrom("property")
+    .select(["id", "organization_id", "street", "type"])
+    .where("organization_id", "in", ids)
+    .where("archived_at", "is", null)
+    .where("main_property_id", "is", null)
+    .orderBy("street")
+    .execute();
+}
+
 // Every visible property's use history, by date.
 export async function propertyUses(actor: Actor): Promise<{ property_id: string; use: string; valid_from: string }[]> {
   const ids = await visibleCompanies(actor);
