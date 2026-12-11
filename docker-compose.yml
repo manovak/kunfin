@@ -2,7 +2,6 @@
 # TEST_DATABASE_URL from .env.example as they are. Reachable from this computer only; the data stays in the volume
 # kunfin-db until `docker compose down -v`.
 # MariaDB 10.11, an older version than most hosts run, so what works here works there too.
-# kunfin itself joins this file once it no longer needs Supabase (docs: the move's PR 15).
 services:
   db:
     image: mariadb:10.11

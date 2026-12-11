@@ -32,67 +32,81 @@ It's available in English and Croatian, and it works on a phone.
 - **Dashboard:** what needs attention, a calendar and reminders.
 - **Results:** per property and year, with each month's result.
 - **Backup:** download all data and files as one ZIP, and restore it into a new, empty copy.
-- **Invite-only:** there is no public sign-up. Owners and co-owners have different rights.
+- **Invite-only:** there is no public sign-up. Each person gets a role (administrator, owner, editor or viewer).
 
 ## How it works
 
-Each group of owners runs its own copy, with its own Supabase project for the database, the logins and the files. Nothing is shared between copies.
+Each group of owners runs its own copy of kunfin, with its own database. Nothing is shared between copies.
 
 - **Code:** Next.js 16 (App Router), TypeScript and Tailwind CSS.
-- **Supabase:** Postgres with Row Level Security, Auth, and Storage (a private bucket).
-- **Hosting:** Vercel, or any server that runs Node.js 24.
+- **Database:** MySQL 8 or MariaDB 10.6+. It holds everything: the data, the logins, and the documents and photos.
+- **Hosting:** any host or server that runs Node.js 24 apps.
 
-## Install and run your own copy
+## Install your own copy
 
-You need:
-- Node.js 24;
-- a free [Supabase](https://supabase.com) account;
-- to put it online, a host such as Vercel.
+You need two things, and many web hosts include both:
+- a place that runs **Node.js 24** apps;
+- an empty **MySQL 8 or MariaDB 10.6+** database.
 
-Some comfort with a terminal helps.
+You don't need a terminal: everything is done in your host's control panel and then in your browser.
 
-1. **Get the code and install it:**
+1. **Make a database.** In your host's control panel, create an empty database and a user for it. Write down the database name, the user and the password.
 
-   ```bash
-   git clone <repository-url> kunfin   # or unzip the download
-   cd kunfin
-   npm ci
-   ```
+2. **Add kunfin as a Node.js app.** Connect this GitHub repository (or upload the code) and choose Node.js 24. If the host asks:
+   - build command: `npm run build`
+   - start command: `npm start`
 
-2. **Create a Supabase project.** Choose an EU region if your tenants are in the EU. Then, in the Supabase dashboard:
-   - **Authentication → Sign In / Providers:** turn **off** "Allow new users to sign up", keep Email on, and set the minimum password length to 8.
-   - **Authentication → URL Configuration:** set the Site URL to the address the app will run at (`http://localhost:3000` while you try it out).
+3. **Set two environment variables** for the app (in the same place as its other settings):
 
-3. **Create the tables, access rules and file storage:**
+   | Name | Value |
+   | --- | --- |
+   | `DATABASE_URL` | `mysql://USER:PASSWORD@HOST:3306/DATABASE`, with your database's values. When the database is on the same server as the app (most hosts), `HOST` is `127.0.0.1`. |
+   | `SETUP_CODE` | A code of at least 12 characters that you make up, for example `river-lamp-42-orange`. Keep it: you type it in step 5. |
 
-   ```bash
-   npx supabase login
-   npx supabase link --project-ref <your-project-ref>
-   npx supabase db push
-   ```
+   If the password has characters such as `@`, `:`, `/` or `#`, write them encoded: `@` as `%40`, `:` as `%3A`, `/` as `%2F`, `#` as `%23`.
 
-4. **Fill in the settings:** copy `.env.example` to `.env.local` and fill in your project's URL and publishable key (Supabase → Connect → App Frameworks → Next.js), and your organization name. Never commit `.env.local`.
+4. **Start (or restart) the app.** On its first start kunfin creates its own tables in the database.
 
-5. **Start it:**
+5. **Open the app's address and follow the setup.** It checks the database, asks for your setup code, makes your account (you become the administrator), and then either restores a kunfin backup or makes your first company. When it's done, the setup page is gone for good.
 
-   ```bash
-   npm run dev
-   ```
+6. **Invite the others** in **Settings → Members**.
 
-   Then open http://localhost:3000.
+Use HTTPS: most hosts turn it on for you. Sign-in only works over HTTPS (or on `localhost`).
 
-6. **Create your login:** Supabase → Authentication → Users → Add user. Enter your email and a password, and tick Auto Confirm User. Sign in: the first person on an empty copy becomes its owner.
+### If something goes wrong
 
-7. **Give others access:** see "Giving someone access" in [docs/deploy.md](docs/deploy.md).
+The setup page tells you what's missing and how to fix it. After any change to the environment variables, restart the app.
 
-**To run it for real:** run `npm run build`, then `npm start` (port 3000) behind HTTPS. Or deploy to Vercel with the same environment variables. [docs/deploy.md](docs/deploy.md) has the details, including other hosts.
+| What you see | What to do |
+| --- | --- |
+| **Connect a database** | `DATABASE_URL` isn't set. Add it (step 3) and restart. |
+| **kunfin can't reach its database** | The page shows what kunfin tried. Correct `DATABASE_URL` and restart. A wrong password, a password that needs encoding, or the wrong host are the usual causes. |
+| **Choose a setup code first** | `SETUP_CODE` isn't set, or is shorter than 12 characters. |
+| **That isn't the setup code** | Look up `SETUP_CODE` in the app's environment variables. After 5 wrong tries, wait 15 minutes. |
 
-**Useful commands:**
+### Updating
+
+Make a backup first (**Settings → Backup & Export**). Then deploy the new version as you deployed the first one (with a connected repository, a new deploy of `main`). kunfin updates its database by itself when it starts.
+
+### On your own computer
+
+To try kunfin or work on its code, you need Node.js 24 and Docker:
+
+```bash
+git clone <repository-url> kunfin
+cd kunfin
+npm ci
+docker compose up -d        # a MariaDB with the values in .env.example
+cp .env.example .env.local  # never commit .env.local
+npm run dev
+```
+
+Then open http://localhost:3000 and follow the setup (the code is the `SETUP_CODE` in `.env.local`).
 
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Development server |
-| `npm run build` / `npm start` | Production build and server |
+| `npm run build` / `npm start` | Production build and server (port 3000, or `PORT`) |
 | `npm run check` | Type check, lint, tests and the project's own checks ([CONSTRAINTS.md](CONSTRAINTS.md)) |
 
 ## Important notice
@@ -102,8 +116,8 @@ Some comfort with a terminal helps.
   - The authors are not liable for any damage or loss of data arising from its use. You use it at your own risk.
   - The full terms are in [LICENSE](LICENSE).
 - **Backups are your responsibility.**
-  - Supabase's free plan keeps no backup you can download.
-  - Use **Settings → Data → Download backup** (on a computer) regularly, and keep the ZIP files somewhere safe.
+  - Use **Settings → Backup & Export** (on a computer) regularly, and keep the ZIP files somewhere safe. kunfin reminds you every 6 months.
+  - Your host may back up the database too, but check what it keeps and for how long.
   - A ZIP keeps the personal data it was made with, including guest names the app has since removed (2 years after check-out). Delete old ZIPs you no longer need.
   - Check now and then that you can restore one.
 - **GDPR is your responsibility.** If you store tenants' personal data (names, contact details, OIB, signed contracts), you are the data controller. It's up to you to:
@@ -114,17 +128,15 @@ Some comfort with a terminal helps.
   - answer your tenants' requests;
   - choose where it is hosted.
 
-  The app is built to help: an EU region, private file storage, minimal fields, and no logging of personal data. But using it doesn't make you compliant.
+  The app is built to help: everything stays in your own database, files open only for people signed in, the fields are minimal, and personal data is not logged. But using it doesn't make you compliant.
 - **Security.**
   - The site can be reached from the internet, and every page requires a login.
-  - Keep public sign-up off, and use strong passwords.
-  - Keep your keys out of the code.
+  - There is no public sign-up: people join only by invitation.
+  - Use strong passwords, and keep `DATABASE_URL` and `SETUP_CODE` out of the code.
 
 ## More
 
 - [wiki/](wiki/): how to use the app, as short how-tos per topic in English (`wiki/en`) and Croatian (`wiki/hr`). In the app it is **Help & feedback**, at the bottom of the menu.
-- [docs/deploy.md](docs/deploy.md): deployment, giving access, backups and restoring.
-- [docs/roadmap.md](docs/roadmap.md): the data model, the decisions made, and the plan.
 - [docs/security.md](docs/security.md): who may see and change what.
 - [docs/ui.md](docs/ui.md) and [CONSTRAINTS.md](CONSTRAINTS.md): the UI standard and the project's rules.
 
