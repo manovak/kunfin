@@ -112,12 +112,17 @@ export async function restoreRows(actor: Actor, tables: Partial<Record<BackupTab
         const own = columns.get(table) ?? [];
         let rows = inOrder(table, tables[table] ?? []);
         if (table === "organization") rows = rows.slice(0, 5);
-        for (const row of rows) {
+        for (const [i, row] of rows.entries()) {
           const values = Object.fromEntries(own.filter((c) => c.name in row).map((c) => [c.name, valueFor(c, row[c.name])]));
-          await tx
-            .insertInto(table as "organization")
-            .values(values as never)
-            .execute();
+          try {
+            await tx
+              .insertInto(table as "organization")
+              .values(values as never)
+              .execute();
+          } catch (error) {
+            // Which table and row refused, so the restore's message says where to look.
+            throw new Error(`${table}, row ${i + 1}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+          }
         }
       }
       const text = (value: unknown) => (typeof value === "string" && value.length > 0 ? value : undefined);
