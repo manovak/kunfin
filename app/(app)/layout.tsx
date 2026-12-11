@@ -83,7 +83,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       <CompanyRail t={t} member={member} />
       {/* min-w-0: a long street name truncates instead of widening the sidebar over the page. Sticky and as tall as
           the window: it stays in place while the page scrolls, with Settings and Help & feedback at the bottom. */}
-      <nav aria-label={t.nav.main} className="hidden w-60 min-w-0 shrink-0 flex-col gap-7 py-6 pl-4 md:sticky md:top-0 md:flex md:h-screen">
+      <nav aria-label={t.nav.main} className="hidden w-60 min-w-0 shrink-0 flex-col gap-7 py-6 pl-4 md:sticky md:flex md:below-bar">
         {/* The company's logo and name (Settings → Companies → Edit); its initials on its colour until it has a logo. */}
         <div className="flex items-center gap-2.5 px-3">
           <CompanyTile name={organization.name || APP_NAME} logo={logo} color={colorOf(companies, organization.id)} className="size-9 rounded-xl text-xs" />

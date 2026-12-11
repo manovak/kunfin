@@ -36,6 +36,16 @@
    the "/" key hints hide. */
 @custom-variant shortcuts-off (&:where([data-shortcuts="off"] *));
 
+/* The demo's line at the top of every page (DEMO_MODE=1: html[data-demo], app/layout.tsx) is 40 px from md and stays
+   put; the sidebars and the company rail stay below it and are that much shorter. 0 without the demo. */
+html[data-demo] {
+  --top-bar: 2.5rem;
+}
+@utility below-bar {
+  top: var(--top-bar, 0px);
+  height: calc(100vh - var(--top-bar, 0px));
+}
+
 /* Less motion: picked in Settings → My account → Accessibility (data-motion on <html>), or the device asks for it while
    Motion is "Same as device". Nothing moves: no transitions or animations (a chevron still points the new way). */
 @layer base {

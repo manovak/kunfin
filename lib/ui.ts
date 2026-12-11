@@ -219,7 +219,9 @@ export const calloutCardClass = "flex flex-col gap-4 rounded-3xl bg-brand-soft p
 // A short note at the top of a page, on soft blue: a bold first line, then the text (Settings' "Coming soon").
 export const noteClass = "flex flex-col gap-0.5 rounded-2xl bg-brand-soft px-4 py-3 text-sm wrap-anywhere text-on-brand-soft";
 // The demo's line at the top of every page (DEMO_MODE=1, app/layout.tsx).
-export const demoBannerClass = "flex flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-brand-soft px-4 py-2 text-center text-sm text-on-brand-soft";
+// From md it is one line, 40 px (--top-bar in globals.css), and stays at the top; the sidebars sit below it (below-bar).
+export const demoBannerClass =
+  "flex flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-brand-soft px-4 py-2 text-center text-sm text-on-brand-soft md:sticky md:top-0 md:z-30 md:h-10 md:flex-nowrap md:py-0";
 // The same note in red, for a warning before something happens (changing the password signs you out everywhere).
 export const warningClass = "flex flex-col gap-0.5 rounded-2xl bg-danger-soft px-4 py-3 text-sm text-on-danger-soft";
 // A check's outcome on its own line (Check a backup): green when all is well, soft blue when it works with a gap, red
@@ -272,7 +274,7 @@ export const roleTagClass = (role: string) =>
 // The company rail (several companies only), left of the sidebar on a computer: a column of 44 px company tiles in a
 // grey strip, the one you are in ringed; on a phone a row of 40 px tiles at the top of Home and Properties. z-20: a sticky
 // box is a layer of its own, so without it the sidebar beside it would cover the names that show on hover.
-export const railClass = "sticky top-0 z-20 hidden h-screen w-18 shrink-0 flex-col items-center gap-3 bg-surface-2 py-6 md:flex";
+export const railClass = "sticky below-bar z-20 hidden w-18 shrink-0 flex-col items-center gap-3 bg-surface-2 py-6 md:flex";
 export const railRowClass = "-mx-1 flex gap-3 overflow-x-auto px-1 pt-1.5 pb-1 md:hidden";
 // A company's tile: its logo on white, or its initials on its colour (COMPANY_COLORS, by the order companies were made).
 export const companyTileClass = (current: boolean, phone = false) =>
