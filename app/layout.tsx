@@ -4,9 +4,12 @@ import { IBM_Plex_Sans } from "next/font/google";
 import { AppSettings } from "@/components/app-settings";
 import { APP_NAME } from "@/lib/about";
 import { getMember } from "@/lib/auth";
+import { isDemo } from "@/lib/demo";
 import { browserLocale, messages } from "@/lib/i18n";
 import { DEFAULT_TIME_ZONE } from "@/lib/i18n/locale";
 import { getOrganization } from "@/lib/organization";
+import { demoBannerClass, textLinkClass } from "@/lib/ui";
+import { signOut } from "./actions";
 import "./globals.css";
 
 // latin-ext carries the Croatian letters (č, ć, đ, š, ž).
@@ -47,7 +50,20 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       className={`${plex.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">
-        <AppSettings locale={locale} common={messages(locale).common} timeZone={timeZone}>
+        <AppSettings locale={locale} common={messages(locale).common} timeZone={timeZone} demo={isDemo()}>
+          {isDemo() && (
+            <div className={demoBannerClass}>
+              <p>{messages(locale).common.demo.banner}</p>
+              {/* Signed in: back to the sign-in page, to try another role. */}
+              {member && (
+                <form action={signOut}>
+                  <button type="submit" className={textLinkClass}>
+                    {messages(locale).common.demo.switch}
+                  </button>
+                </form>
+              )}
+            </div>
+          )}
           {children}
         </AppSettings>
       </body>

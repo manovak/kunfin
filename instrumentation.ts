@@ -15,7 +15,24 @@ export async function register() {
   if (result.state === "no-url") console.warn("kunfin: DATABASE_URL is not set");
   else if (result.state === "failed") console.error(`kunfin: the database isn't ready: ${result.message}`);
   else console.info(result.ran.length ? `kunfin: database updated (${result.ran.join(", ")})` : "kunfin: database up to date");
-  if (result.state === "ready") await removeOldDataDaily();
+  if (result.state !== "ready") return;
+  if (process.env.DEMO_MODE === "1") await keepDemoFresh(process.env.DATABASE_URL as string);
+  await removeOldDataDaily();
+}
+
+// DEMO_MODE=1 (demo.kunfin.app): the made-up data loaded again each night (lib/data/demo.ts), checked now and then every
+// 15 minutes. One line in the log when it loads, refuses (a database that isn't the demo's) or fails.
+async function keepDemoFresh(url: string) {
+  const { refreshDemo } = await import("./lib/data/demo.ts");
+  const run = () =>
+    refreshDemo(url)
+      .then((state) => {
+        if (state === "loaded") console.info("kunfin: demo data loaded");
+        if (state === "refused") console.error("kunfin: DEMO_MODE is on, but this database has data the demo didn't load: nothing was changed");
+      })
+      .catch((error: unknown) => console.error(`kunfin: loading the demo data failed: ${error instanceof Error ? error.message : String(error)}`));
+  await run();
+  setInterval(run, 15 * 60 * 1000).unref();
 }
 
 // The personal data kunfin removes by itself (lib/data/retention.ts): now, then every 24 hours while the server runs.

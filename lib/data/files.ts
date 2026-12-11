@@ -1,7 +1,7 @@
 import { sql, type Kysely, type Transaction } from "kysely";
 import { db } from "../db/client.ts";
 import type { DB } from "../db/types.ts";
-import { NoAccess, Refused, requireAdmin, requireRow, requireSomewhere, type Actor } from "./access.ts";
+import { NoAccess, Refused, refuseInDemo, requireAdmin, requireRow, requireSomewhere, type Actor } from "./access.ts";
 
 // Uploaded files, kept in the database (stored_file, db/migrations/0003_files.sql). A file is reached only through the
 // row that names it, so who may read or write one is who may read or change that row:
@@ -47,6 +47,7 @@ async function requireWrite(actor: Actor, path: string) {
 
 // Keep an uploaded file at its path. Refused: "wrongType" (not the PDF, JPEG or PNG its name says), "tooBig", "exists".
 export async function storeUpload(actor: Actor, path: string, bytes: Uint8Array): Promise<void> {
+  refuseInDemo();
   const kind = await requireWrite(actor, path);
   if (bytes.length < 1 || bytes.length > MAX_FILE_BYTES) throw new Refused("tooBig");
   if (sniffType(bytes) !== kind.type) throw new Refused("wrongType");

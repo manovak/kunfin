@@ -4,7 +4,7 @@ import { createContext, useContext, type ReactNode } from "react";
 import type { Messages } from "@/lib/i18n/en";
 import { setTimeZone, type Locale } from "@/lib/i18n/locale";
 
-type Settings = { locale: Locale; common: Messages["common"] };
+type Settings = { locale: Locale; common: Messages["common"]; demo: boolean }; // demo: lib/demo.ts
 const AppContext = createContext<Settings | null>(null);
 
 // Set once in the root layout: the viewer's language and the shared texts that browser-side components need (date

@@ -218,6 +218,8 @@ export const pagerLinkClass = "press flex min-w-0 flex-1 flex-col gap-0.5 rounde
 export const calloutCardClass = "flex flex-col gap-4 rounded-3xl bg-brand-soft p-5 text-on-brand-soft";
 // A short note at the top of a page, on soft blue: a bold first line, then the text (Settings' "Coming soon").
 export const noteClass = "flex flex-col gap-0.5 rounded-2xl bg-brand-soft px-4 py-3 text-sm wrap-anywhere text-on-brand-soft";
+// The demo's line at the top of every page (DEMO_MODE=1, app/layout.tsx).
+export const demoBannerClass = "flex flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-brand-soft px-4 py-2 text-center text-sm text-on-brand-soft";
 // The same note in red, for a warning before something happens (changing the password signs you out everywhere).
 export const warningClass = "flex flex-col gap-0.5 rounded-2xl bg-danger-soft px-4 py-3 text-sm text-on-danger-soft";
 // A check's outcome on its own line (Check a backup): green when all is well, soft blue when it works with a gap, red

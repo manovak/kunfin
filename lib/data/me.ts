@@ -1,5 +1,5 @@
 import { db } from "../db/client.ts";
-import { companiesFor, type Actor } from "./access.ts";
+import { companiesFor, refuseInDemo, type Actor } from "./access.ts";
 
 // The signed-in person's own member row: what lib/auth.ts reads on every request, the preferences they change in
 // Settings → My account, and deleting their account. Everyone changes only their own row (actor.userId).
@@ -76,6 +76,7 @@ export async function deleteBlockers(actor: Actor, isAdmin: boolean): Promise<{ 
 // calendar link and sign-in links; invites they sent stay, without them. What they added (reminders, documents) stays,
 // shown as by a former member.
 export async function deleteAccount(actor: Actor): Promise<void> {
+  refuseInDemo();
   const id = actor.userId;
   await db().transaction().execute(async (tx) => {
     await tx.deleteFrom("membership").where("user_id", "=", id).execute();

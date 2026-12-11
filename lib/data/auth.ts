@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { betterAuth } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
 import { db } from "../db/client.ts";
+import { refuseInDemo } from "./access.ts";
 
 // Sign-in (docs/security.md, Access), with Better Auth on kunfin's own database (db/migrations/0002_logins.sql):
 // email and password only; nobody signs up (a login is made by the setup wizard or an invite: createLogin); a session
@@ -195,6 +196,7 @@ export async function passwordIsRight(userId: string, password: string): Promise
 
 // A new password, then every device of theirs is signed out (this one too: the sign-in page asks for it).
 export async function setPassword(userId: string, password: string): Promise<void> {
+  refuseInDemo();
   const context = await (await getAuth()).$context;
   const hash = await context.password.hash(password);
   await db().transaction().execute(async (tx) => {
@@ -206,6 +208,7 @@ export async function setPassword(userId: string, password: string): Promise<voi
 // A new email to sign in with, at once (kunfin can't send email yet, so there is no link to click). Every other device
 // is signed out; this one (keep) stays. false: another login has that email.
 export async function setEmail(userId: string, email: string, keep: string): Promise<boolean> {
+  refuseInDemo();
   const taken = await db().selectFrom("auth_user").select("id").where("email", "=", email).where("id", "<>", userId).executeTakeFirst();
   if (taken) return false;
   await db().transaction().execute(async (tx) => {
@@ -234,11 +237,13 @@ export async function listSessions(userId: string, current: string): Promise<Dev
 
 // Sign out every device of yours but this one.
 export async function endOtherSessions(userId: string, keep: string): Promise<void> {
+  refuseInDemo();
   await db().deleteFrom("auth_session").where("user_id", "=", userId).where("token", "<>", keep).execute();
 }
 
 // Sign out one of your own devices (someone else's id does nothing).
 export async function endSession(userId: string, sessionId: string): Promise<void> {
+  refuseInDemo();
   await db().deleteFrom("auth_session").where("user_id", "=", userId).where("id", "=", sessionId).execute();
 }
 
@@ -278,6 +283,7 @@ export async function redeemSignInLink(token: string, password: string): Promise
 
 // The login goes: its sessions, its password and itself. (Deleting an account: lib/data/me.ts.)
 export async function deleteLogin(userId: string): Promise<void> {
+  refuseInDemo();
   await db().transaction().execute(async (tx) => {
     await tx.deleteFrom("auth_session").where("user_id", "=", userId).execute();
     await tx.deleteFrom("auth_account").where("user_id", "=", userId).execute();

@@ -1,8 +1,12 @@
 import { redirect } from "next/navigation";
+import { SubmitButton } from "@/components/form-parts";
 import { KunfinLogo } from "@/components/kunfin-logo";
 import { getSession } from "@/lib/auth";
+import { isDemo } from "@/lib/demo";
+import { DEMO_LOGINS, DEMO_PASSWORD } from "@/lib/demo-data";
 import { browserLocale, messages } from "@/lib/i18n";
-import { cardClass, noteClass, pageTitleClass } from "@/lib/ui";
+import { buttonClass, cardClass, noteClass, pageTitleClass, secondaryButtonClass, sectionTitleClass } from "@/lib/ui";
+import { signInDemo } from "./actions";
 import { LoginForm } from "./login-form";
 import { titled } from "@/lib/page-title";
 
@@ -36,6 +40,29 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         )}
         <LoginForm t={t.login} />
       </div>
+      {isDemo() && (
+        <section aria-labelledby="demo" className={`${cardClass} w-full max-w-sm`}>
+          <div className="flex flex-col gap-1">
+            <h2 id="demo" className={sectionTitleClass}>
+              {t.login.demo.title}
+            </h2>
+            <p className="text-sm text-muted">{t.login.demo.lead}</p>
+          </div>
+          <ul className="flex flex-col gap-2">
+            {DEMO_LOGINS.map((login, i) => (
+              <li key={login.person}>
+                <form action={signInDemo.bind(null, login.person)} className="flex flex-col gap-0.5">
+                  <SubmitButton className={`${i === 0 ? buttonClass : secondaryButtonClass} w-full`}>
+                    {t.login.demo.as.replace("{role}", t.settings.roles[login.person])}
+                  </SubmitButton>
+                  <span className="text-center text-xs text-muted">{t.login.demo.roles[login.person]}</span>
+                </form>
+              </li>
+            ))}
+          </ul>
+          <p className="text-sm text-muted">{t.login.demo.typed.replace("{password}", DEMO_PASSWORD)}</p>
+        </section>
+      )}
     </main>
   );
 }

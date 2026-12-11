@@ -1,5 +1,14 @@
 export const en = {
   common: {
+    // The public demo (DEMO_MODE=1): the line on every page, and what a locked button or file field says.
+    demo: {
+      banner: "This is the kunfin demo with made-up data. Try anything: it all goes back to the start every night.",
+      off: "Not in the demo",
+      switch: "Sign in as someone else",
+      noFiles: "Adding files is switched off in the demo.",
+      account: "In the demo, the email, the password and where you're signed in can't be changed, and the account can't be deleted.",
+      people: "In the demo, people can't be invited, removed or given other roles.",
+    },
     home: "Dashboard",
     settings: "Settings",
     signOut: "Sign out",
@@ -1273,6 +1282,13 @@ export const en = {
     limited: "Too many tries with this email. Wait 15 minutes, then try again.",
     passwordChanged: "Password changed. Sign in with your new password.",
     accountDeleted: "Your account was deleted.",
+    demo: {
+      title: "Try the demo",
+      lead: "Sign in with one click, as each role sees kunfin. The made-up data goes back to the start every night.",
+      as: "Sign in as {role}",
+      typed: "Or type administrator@, owner@, editor@ or viewer@example.com above, with the password {password}.",
+      roles: { admin: "Everything, in every company", owner: "Everything in their companies", editor: "Day-to-day work, no settings", viewer: "Sees everything, changes nothing" },
+    },
   },
   setup: {
     title: "Set up kunfin",

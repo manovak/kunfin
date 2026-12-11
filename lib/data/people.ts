@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { db } from "../db/client.ts";
-import { companiesFor, roleIn, type Actor, type Role } from "./access.ts";
+import { companiesFor, refuseInDemo, roleIn, type Actor, type Role } from "./access.ts";
 import { createLogin, deleteLogin, tokenHash } from "./auth.ts";
 
 // People (Settings → Members, /join): who is in kunfin, their roles, invites and sign-in links. The rules the Postgres
@@ -69,6 +69,7 @@ export async function rolesInOwned(actor: Actor): Promise<{ organization_id: str
 // A person's role in a company, or "" to take their access there away. Owners of that company (and administrators);
 // lowering or removing another owner is for administrators.
 export async function setRole(actor: Actor, organizationId: string, userId: string, role: Role | ""): Promise<Result> {
+  refuseInDemo();
   if ((await roleIn(actor, organizationId)) !== "owner") return { error: "notAllowed" };
   const target = await db().selectFrom("member").select("user_id").where("user_id", "=", userId).where("removed_at", "is", null).executeTakeFirst();
   if (!target) return { error: "failed" };
@@ -82,6 +83,7 @@ export async function setRole(actor: Actor, organizationId: string, userId: stri
 
 // Make someone an administrator or take it back (administrators only; kunfin keeps one).
 export async function setAdmin(actor: Actor, userId: string, admin: boolean): Promise<Result> {
+  refuseInDemo();
   if (!(await isAdmin(actor))) return { error: "notAllowed" };
   if (!admin && !(await anotherAdmin(userId))) return { error: "lastAdmin" };
   await db().updateTable("member").set({ is_admin: admin }).where("user_id", "=", userId).where("removed_at", "is", null).execute();
@@ -91,6 +93,7 @@ export async function setAdmin(actor: Actor, userId: string, admin: boolean): Pr
 // Remove someone from kunfin (administrators, never themselves): their roles go, they are signed out everywhere, their
 // name stays on what they did.
 export async function removeMember(actor: Actor, userId: string): Promise<Result> {
+  refuseInDemo();
   if (!(await isAdmin(actor)) || userId === actor.userId) return { error: "notAllowed" };
   const target = await db().selectFrom("member").select("is_admin").where("user_id", "=", userId).executeTakeFirst();
   if (!target) return { error: "failed" };
@@ -134,6 +137,7 @@ async function mayManageInvite(actor: Actor, invitationId: string, open: boolean
 // invite to the same email is cancelled; invites done with 30 days ago are cleaned away. token: the link's secret
 // (only its hash is kept).
 export async function createInvite(actor: Actor, invite: { email: string; name: string; admin: boolean; roles: InviteRole[]; token: string }): Promise<Result> {
+  refuseInDemo();
   const owned = new Set(await companiesFor(actor, "own"));
   if (owned.size === 0 || (invite.admin && !(await isAdmin(actor)))) return { error: "notAllowed" };
   if (!invite.admin && invite.roles.length === 0) return { error: "failed" };
@@ -164,6 +168,7 @@ export async function createInvite(actor: Actor, invite: { email: string; name: 
 
 // A new link for an open invite (the old one stops working; 7 more days).
 export async function renewInvite(actor: Actor, invitationId: string, token: string): Promise<Result> {
+  refuseInDemo();
   if (!(await mayManageInvite(actor, invitationId, true))) return { error: "notAllowed" };
   await db()
     .updateTable("invitation")
@@ -174,6 +179,7 @@ export async function renewInvite(actor: Actor, invitationId: string, token: str
 }
 
 export async function cancelInvite(actor: Actor, invitationId: string): Promise<Result> {
+  refuseInDemo();
   if (!(await mayManageInvite(actor, invitationId, false))) return { error: "notAllowed" };
   await db().updateTable("invitation").set({ cancelled_at: new Date() }).where("id", "=", invitationId).execute();
   return {};
@@ -182,6 +188,7 @@ export async function cancelInvite(actor: Actor, invitationId: string): Promise<
 // A one-time sign-in link for someone who forgot their password (administrators, never for themselves): 24 hours,
 // replacing that person's older ones (app/reset uses it). token: the link's secret (only its hash is kept).
 export async function createSignInLink(actor: Actor, userId: string, token: string): Promise<Result> {
+  refuseInDemo();
   if (!(await isAdmin(actor)) || userId === actor.userId) return { error: "notAllowed" };
   const target = await db().selectFrom("member").select("user_id").where("user_id", "=", userId).where("removed_at", "is", null).executeTakeFirst();
   if (!target) return { error: "failed" };

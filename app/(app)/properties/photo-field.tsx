@@ -3,7 +3,8 @@
 import Image from "next/image";
 import { useEffect, useId, useRef, useState, useTransition, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { dialogClass, useBody } from "@/components/dialog";
+import { useAppSettings } from "@/components/app-settings";
+import { dialogClass, LockedButton, useBody } from "@/components/dialog";
 import { BuildingIcon } from "@/components/icons";
 import type { Messages } from "@/lib/i18n/en";
 import { CENTRED, FRAMES, dragPlace, photoWindow, safeWindow, type PhotoPlace } from "@/lib/photo";
@@ -69,6 +70,7 @@ export function ImageField({ name, current, maxSide, keepPng = false, prepare, t
   const [preview, setPreview] = useState(current);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const { demo, common } = useAppSettings(); // the demo takes no files
 
   const pick = (file: File) =>
     startTransition(async () => {
@@ -104,7 +106,7 @@ export function ImageField({ name, current, maxSide, keepPng = false, prepare, t
           event.preventDefault();
           setOver(false);
           const file = event.dataTransfer.files[0];
-          if (file && !pending) pick(file);
+          if (file && !pending && !demo) pick(file);
         }}
         className={`flex flex-wrap items-center gap-4 p-4 ${dropAreaClass(over)}`}
       >
@@ -113,16 +115,20 @@ export function ImageField({ name, current, maxSide, keepPng = false, prepare, t
         </div>
         <div className="flex min-w-0 flex-1 basis-48 flex-col items-start gap-2">
           <div className="flex flex-wrap gap-2">
-            <label className={`${smallButtonClass} inline-flex cursor-pointer items-center has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand`}>
-              {pending ? t.uploading : preview ? t.change : t.choose}
-              <input
-                type="file"
-                accept="image/jpeg,image/png"
-                disabled={pending}
-                onChange={(event) => event.target.files?.[0] && pick(event.target.files[0])}
-                className="sr-only"
-              />
-            </label>
+            {demo ? (
+              <LockedButton label={preview ? t.change : t.choose} className={smallButtonClass} />
+            ) : (
+              <label className={`${smallButtonClass} inline-flex cursor-pointer items-center has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand`}>
+                {pending ? t.uploading : preview ? t.change : t.choose}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png"
+                  disabled={pending}
+                  onChange={(event) => event.target.files?.[0] && pick(event.target.files[0])}
+                  className="sr-only"
+                />
+              </label>
+            )}
             {preview && !pending && middle?.(preview)}
             {preview && !pending && (
               <button
@@ -138,7 +144,7 @@ export function ImageField({ name, current, maxSide, keepPng = false, prepare, t
               </button>
             )}
           </div>
-          <p className="text-xs text-muted">{t.hint}</p>
+          <p className="text-xs text-muted">{demo ? common.demo.noFiles : t.hint}</p>
         </div>
       </div>
       {error && (

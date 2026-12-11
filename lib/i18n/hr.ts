@@ -3,6 +3,14 @@ import type { Messages } from "./en";
 // Typed as Messages so a missing or extra text fails the build.
 export const hr: Messages = {
   common: {
+    demo: {
+      banner: "Ovo je kunfin demo s izmišljenim podacima. Isprobaj sve: svake noći sve se vraća na početak.",
+      off: "Nije u demu",
+      switch: "Prijavi se kao netko drugi",
+      noFiles: "Dodavanje datoteka u demu je isključeno.",
+      account: "U demu se ne mogu mijenjati e-pošta, lozinka ni prijave, a račun se ne može obrisati.",
+      people: "U demu se ljudi ne mogu pozvati, ukloniti ni dobiti druge uloge.",
+    },
     home: "Nadzorna ploča",
     settings: "Postavke",
     signOut: "Odjava",
@@ -1232,6 +1240,13 @@ export const hr: Messages = {
     limited: "Previše pokušaja s ovom e-poštom. Pričekaj 15 minuta pa pokušaj ponovno.",
     passwordChanged: "Lozinka je promijenjena. Prijavi se novom lozinkom.",
     accountDeleted: "Tvoj račun je obrisan.",
+    demo: {
+      title: "Isprobaj demo",
+      lead: "Prijavi se jednim klikom, kako svaka uloga vidi kunfin. Izmišljeni podaci svake se noći vraćaju na početak.",
+      as: "Prijavi se kao {role}",
+      typed: "Ili gore upiši administrator@, owner@, editor@ ili viewer@example.com, s lozinkom {password}.",
+      roles: { admin: "Sve, u svakoj tvrtki", owner: "Sve u svojim tvrtkama", editor: "Svakodnevni rad, bez postavki", viewer: "Vidi sve, ništa ne mijenja" },
+    },
   },
   setup: {
     title: "Postavljanje kunfina",

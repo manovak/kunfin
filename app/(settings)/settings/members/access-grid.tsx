@@ -24,7 +24,7 @@ const RANK: Record<string, number> = { owner: 3, editor: 2, viewer: 1, "": 0 };
 // why not); taking access away or lowering a role asks first. From sm a table (the person column stays in view while it
 // scrolls); on a phone a card per person, a line per company. roles: each person's role per company id. action: the
 // card's button (+ Invite).
-export function AccessGrid({ t, common, companies, people, roles, header, action }: {
+export function AccessGrid({ t, common, companies, people, roles, header, action, locked = false }: {
   t: T;
   common: Messages["common"];
   companies: Company[];
@@ -32,6 +32,7 @@ export function AccessGrid({ t, common, companies, people, roles, header, action
   roles: Record<string, Record<string, Role>>;
   header: ReactNode;
   action: ReactNode;
+  locked?: boolean; // the demo: roles shown, not changed
 }) {
   const m = t.members;
   const [shown, setShown] = useState(roles);
@@ -59,6 +60,7 @@ export function AccessGrid({ t, common, companies, people, roles, header, action
       <SelectBox
         aria-label={`${person.name}: ${company.name}`}
         value={role}
+        disabled={locked}
         onChange={(event) => {
           const next = event.target.value;
           if (RANK[next] < RANK[role]) {
@@ -66,7 +68,7 @@ export function AccessGrid({ t, common, companies, people, roles, header, action
             dialog.current?.showModal();
           } else save(person, company.id, next);
         }}
-        className={roleSelectClass(role)}
+        className={`${roleSelectClass(role)} disabled:cursor-not-allowed disabled:opacity-60`}
       >
         <option value="">{m.noAccess}</option>
         {ROLE_ORDER.map((r) => (

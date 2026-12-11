@@ -1,4 +1,5 @@
 import { db } from "../db/client.ts";
+import { isDemo } from "../demo.ts";
 
 // The one door to the data (docs/security.md, Access). MySQL has no row-level rules, so every read and write of a
 // company's data goes through lib/data/, and every function there asks this file first: who is acting, which company
@@ -34,6 +35,12 @@ export class Refused extends Error {
     this.name = "Refused";
     this.code = code;
   }
+}
+
+// The demo (DEMO_MODE=1, lib/demo.ts) switches off account changes, people, restore and file uploads: refused here
+// ("demo"), whatever a page sends; the screens show those buttons locked.
+export function refuseInDemo(): void {
+  if (isDemo()) throw new Refused("demo");
 }
 
 export function allows(role: Role | null, need: Need): boolean {

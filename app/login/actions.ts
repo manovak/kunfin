@@ -3,6 +3,12 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { signIn as signInWithPassword } from "@/lib/data/auth";
+import { signInAsDemo } from "@/lib/data/demo";
+
+// The demo's "Sign in as …" (DEMO_MODE=1): one of its shown logins, at one click.
+export async function signInDemo(person: string): Promise<void> {
+  if (await signInAsDemo(await headers(), person)) redirect("/");
+}
 
 // email: what was typed, so a wrong password doesn't make you type it again.
 export type SignInState = { error?: "missing" | "invalid" | "limited"; email?: string };
