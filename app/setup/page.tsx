@@ -14,6 +14,7 @@ import { databaseTarget, proofIsValid, setupCode, SETUP_COOKIE } from "@/lib/set
 import {
   buttonClass,
   buttonRowClass,
+  wizardButtonRowClass,
   cardClass,
   iconChoiceClass,
   iconChoiceHintClass,
@@ -148,7 +149,7 @@ function Steps({ items }: { items: ReactNode[] }) {
 
 function CheckAgain({ t }: { t: T }) {
   return (
-    <form action={checkAgain} className={buttonRowClass}>
+    <form action={checkAgain} className={wizardButtonRowClass}>
       <span aria-hidden="true" className="sm:hidden" />
       <button type="submit" className={buttonClass}>
         {t.checkAgain}
@@ -262,7 +263,7 @@ function DatabaseStep({ t, facts }: { t: T; facts: { version: string; tables: nu
         <Done title={d.tables} detail={d.tablesDetail.replace("{n}", String(facts.tables))} />
       </ul>
       <p className={noteClass}>{d.note}</p>
-      <div className={buttonRowClass}>
+      <div className={wizardButtonRowClass}>
         <span aria-hidden="true" className="sm:hidden" />
         <Link href="/setup?step=code" className={primaryLink}>
           {t.next}
@@ -333,7 +334,7 @@ function BackupStep({ t }: { t: T }) {
             </label>
           </div>
         </fieldset>
-        <div className={buttonRowClass}>
+        <div className={wizardButtonRowClass}>
           <span aria-hidden="true" className="sm:hidden" />
           <button className={primaryLink}>{t.next}</button>
         </div>
@@ -348,12 +349,15 @@ function RestoreStep({ t }: { t: T }) {
   return (
     <Wizard t={t} step={4}>
       <Heading title={b.restoreTitle} lead={b.restoreLead} />
-      <RestoreButton t={messages("en").settings.backup.restore} next="/setup?step=done&restored=1" />
-      <div className={buttonRowClass}>
-        <Link href="/setup?step=backup" className={secondaryLink}>
-          {t.back}
-        </Link>
-      </div>
+      <RestoreButton
+        t={messages("en").settings.backup.restore}
+        next="/setup?step=done&restored=1"
+        back={
+          <Link href="/setup?step=backup" className={secondaryLink}>
+            {t.back}
+          </Link>
+        }
+      />
     </Wizard>
   );
 }

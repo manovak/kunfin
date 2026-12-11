@@ -196,12 +196,12 @@ test("a tenant's rent: due on its day, overdue once passed (from November 2026),
   assert.deepEqual(rent({ end_date: "2026-10-31" }), []);
 });
 
-// Making a backup (Settings → Backup & Export): administrators only, 30 days after the last one, or now when none.
-test("a backup is due 30 days after the last one, today when there is none, and only for administrators", () => {
+// Making a backup (Settings → Backup & Export): administrators only, 6 months after the last one, or now when none.
+test("a backup is due 6 months after the last one, today when there is none, and only for administrators", () => {
   const due = (lastBackup?: string | null) => attentionItems({ reminders: [], policies: [], leases: [], lastBackup }, today).map((i) => `${i.kind} ${i.date}`);
   assert.deepEqual(due(undefined), []); // not an administrator
   assert.deepEqual(due(null), ["backupDue 2026-10-20"]); // never made one
-  assert.deepEqual(due("2026-09-25"), []); // 25 days ago
-  assert.deepEqual(due("2026-09-20"), ["backupDue 2026-10-20"]); // 30 days ago: today
-  assert.deepEqual(due("2026-08-01"), ["backupDue 2026-08-31"]); // long ago: overdue since its day
+  assert.deepEqual(due("2026-05-01"), []); // 5 months ago
+  assert.deepEqual(due("2026-04-20"), ["backupDue 2026-10-20"]); // 6 months ago: today
+  assert.deepEqual(due("2026-01-31"), ["backupDue 2026-07-31"]); // long ago: overdue since its day
 });

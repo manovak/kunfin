@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { IBM_Plex_Sans } from "next/font/google";
 import { AppSettings } from "@/components/app-settings";
 import { APP_NAME } from "@/lib/about";
@@ -31,7 +32,10 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const member = await getMember();
   const locale = member?.locale ?? (await browserLocale());
-  const theme = member?.theme ?? "system";
+  // The setup wizard keeps the device's look all the way through (a restored backup brings its person's own look,
+  // which starts once kunfin opens). x-path: set by proxy.ts for a signed-in request.
+  const onSetup = (await headers()).get("x-path")?.startsWith("/setup") === true;
+  const theme = onSetup ? "system" : (member?.theme ?? "system");
   // The organization is for members only; screens outside the app (sign-in) don't show "today".
   const timeZone = member ? (await getOrganization()).timeZone : DEFAULT_TIME_ZONE;
   return (

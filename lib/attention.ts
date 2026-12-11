@@ -75,12 +75,12 @@ export type AttentionItem =
 // Administrators only: a former tenant's contact details or lease documents to review (lib/tenant-review.ts), from 30 days before.
 type TenantReviewIn = { id: string; name: string; propertyId: string; left: string; reviewOn: string };
 
-const BACKUP_EVERY_DAYS = 30;
-// Administrators only (lastBackup undefined for the others): a backup is due 30 days after the last one (YYYY-MM-DD), or
+const BACKUP_EVERY_MONTHS = 6; // the owner's choice (11.12.2026)
+// Administrators only (lastBackup undefined for the others): a backup is due 6 months after the last one (YYYY-MM-DD), or
 // today when there has been none, and shows from that day until one is made.
 const backupDue = (lastBackup: string | null | undefined, today: string): AttentionItem[] => {
   if (lastBackup === undefined) return [];
-  const date = lastBackup === null ? today : addDays(lastBackup, BACKUP_EVERY_DAYS);
+  const date = lastBackup === null ? today : shiftDate(lastBackup, BACKUP_EVERY_MONTHS);
   return date <= today ? [{ kind: "backupDue", key: "backup", date, propertyId: null }] : [];
 };
 
