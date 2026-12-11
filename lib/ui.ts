@@ -19,14 +19,15 @@ export const labelClass = "flex flex-col gap-1.5 text-sm font-medium";
 export const inputClass =
   "min-h-11 rounded-xl border border-control bg-surface-2 px-3.5 text-base text-ink outline-brand disabled:text-muted";
 // Two button sizes in the whole app (docs/ui.md): 40 px for a page's, card's or dialog's own buttons (these two,
-// dangerButtonClass, the year selector), 36 px to see with a 40 px area to tap for an action on one item or row.
+// dangerButtonClass, the year selector), 36 px to see with a 40 px area to tap for an action on one item or row. Each
+// centres its label (inline-flex), so a link styled as a button (Open, Review) sits as a <button> does.
 export const buttonClass =
-  "press min-h-10 self-start rounded-full bg-primary px-5 font-semibold text-on-primary hover:opacity-90 disabled:opacity-60";
+  "press inline-flex min-h-10 items-center justify-center self-start rounded-full bg-primary px-5 font-semibold text-on-primary hover:opacity-90 disabled:opacity-60";
 // "Skip to content", first in each signed-in layout: hidden until tabbed to, then the primary button top left.
 // (not-sr-only takes the padding away, so it is given back.)
 export const skipLinkClass = `${buttonClass} sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:inline-flex focus:items-center focus:px-5`;
 export const secondaryButtonClass =
-  "press min-h-10 self-start rounded-full border border-line bg-surface px-5 font-semibold text-ink hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-60";
+  "press inline-flex min-h-10 items-center justify-center self-start rounded-full border border-line bg-surface px-5 font-semibold text-ink hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-60";
 // The buttons at the foot of a window or a question (Cancel and Save, Cancel and Remove): on a phone two equal halves side
 // by side, from sm on the right in a row. A third (a window's Remove, Center) takes a full row under them on a phone.
 export const buttonRowClass = "grid grid-cols-2 gap-2 *:w-full sm:flex sm:justify-end sm:*:w-auto";
@@ -39,13 +40,13 @@ export const buttonRowStartClass = "col-span-2 order-last flex flex-wrap gap-2 *
 // next to its heading): 36 px to see, 40 px to tap (the ::before around it). buttonClass and secondaryButtonClass stay
 // for a page's, card's or dialog's own buttons.
 export const smallButtonClass =
-  "press relative min-h-9 self-start rounded-full border border-line bg-surface px-4 text-sm font-semibold text-ink hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-60 before:absolute before:-inset-0.5";
+  "press relative inline-flex min-h-9 items-center justify-center self-start rounded-full border border-line bg-surface px-4 text-sm font-semibold text-ink hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-60 before:absolute before:-inset-0.5";
 // smallButtonClass's look as a label inside a row that is itself the button (an amount, a rent or a provider in an Edit's
 // history): it shows the row opens, and the whole row is the tap area.
 export const rowEditClass = "inline-flex min-h-9 shrink-0 items-center rounded-full border border-line bg-surface px-4 text-sm font-semibold text-ink";
 // smallButtonClass in red, for Delete among other small buttons (a property in Settings → Properties).
 export const smallDangerButtonClass =
-  "press relative min-h-9 self-start rounded-full bg-danger-soft px-4 text-sm font-semibold text-on-danger-soft hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 before:absolute before:-inset-0.5";
+  "press relative inline-flex min-h-9 items-center justify-center self-start rounded-full bg-danger-soft px-4 text-sm font-semibold text-on-danger-soft hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 before:absolute before:-inset-0.5";
 // A row that needs you (Coming up): on a soft background, blue, red once late (set with it). Inside a card with px-1 its
 // box keeps 8 px from the card's edge, so their corners are concentric (24 = 16 + 8), and its text lines up with the
 // card's px-5 rows at 24 px.
@@ -65,7 +66,7 @@ export const xButtonClass =
 export const roundButtonClass = "press flex size-10 shrink-0 items-center justify-center rounded-full text-lg font-semibold";
 export const iconButtonClass = `${roundButtonClass} bg-surface-2 text-ink hover:opacity-80 disabled:opacity-40`;
 export const dangerButtonClass =
-  "press min-h-10 self-start rounded-full bg-danger-soft px-5 font-semibold text-on-danger-soft hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60";
+  "press inline-flex min-h-10 items-center justify-center self-start rounded-full bg-danger-soft px-5 font-semibold text-on-danger-soft hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60";
 // A small setting beside a page's title (the Dashboard's "Show amounts in"): a grey pill, 40 px, with its label and a
 // bare drop-down (SelectBox, the label's one element) in ink, its chevron 16 px from the pill's edge as the label is.
 export const pillSelectClass =
@@ -95,7 +96,7 @@ export const searchInputClass = "min-h-11 w-full rounded-full bg-surface pr-10 p
 export const searchIconClass = "pointer-events-none absolute left-3.5 text-muted";
 // A key to press, as a small outlined key ("/" beside the menu's Search); searchKeyClass places it in a search field.
 // Hidden when keyboard shortcuts are off (Settings → My account → Accessibility).
-export const keyHintClass = "rounded-md border border-control bg-surface px-1.5 text-xs font-semibold text-muted shortcuts-off:hidden!";
+export const keyHintClass = "rounded-md border font-sans border-control bg-surface px-1.5 text-xs font-semibold text-muted shortcuts-off:hidden!";
 export const searchKeyClass = `pointer-events-none absolute right-3 hidden md:block ${keyHintClass}`;
 // The app's search window (app/(app)/app-search.tsx): near the top on a computer, so its list grows downwards; on a phone
 // a sheet from the top (the keyboard takes the bottom).
@@ -271,25 +272,28 @@ export const roleSelectClass = (role: string) =>
 // A person's role as a tag (Members, the roles window, Waiting to join): Administrator dark, the others grey as tagClass.
 export const roleTagClass = (role: string) =>
   `inline-flex h-6 shrink-0 items-center rounded-full px-2.5 text-xs font-semibold ${role === "admin" ? "bg-primary text-on-primary" : "bg-surface-2 text-muted"}`;
-// The company rail (several companies only), left of the sidebar on a computer: a column of 44 px company tiles in a
-// grey strip, the one you are in ringed; on a phone a row of 40 px tiles at the top of Home and Properties. z-20: a sticky
-// box is a layer of its own, so without it the sidebar beside it would cover the names that show on hover.
-export const railClass = "sticky below-bar z-20 hidden w-18 shrink-0 flex-col items-center gap-3 bg-surface-2 py-6 md:flex";
-export const railRowClass = "-mx-1 flex gap-3 overflow-x-auto px-1 pt-1.5 pb-1 md:hidden";
-// A company's tile: its logo on white, or its initials on its colour (COMPANY_COLORS, by the order companies were made).
-export const companyTileClass = (current: boolean, phone = false) =>
-  `group relative flex shrink-0 items-center justify-center rounded-2xl text-sm font-bold text-on-company outline-brand ${phone ? "size-10" : "size-11"} ${current ? "ring-2 ring-brand ring-offset-2 ring-offset-surface-2" : "hover:ring-2 hover:ring-control hover:ring-offset-2 hover:ring-offset-surface-2"}`;
+// A company's tile (CompanyTile): its logo on white, or its initials on its colour, by the order companies were made.
 export const COMPANY_COLORS = ["bg-company-1", "bg-company-2", "bg-company-3", "bg-company-4", "bg-company-5"] as const;
-// The red count on a company's tile: what is late or due within 7 days there.
-export const railCountClass =
-  "absolute -top-1.5 -right-1.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-danger px-1 text-xs leading-none font-bold text-on-primary";
-// The company's name beside its tile, on hover or keyboard focus (a computer).
-export const railNameClass =
-  "pointer-events-none absolute top-1/2 left-full z-10 ml-3 -translate-y-1/2 rounded-lg bg-primary px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap text-on-primary opacity-0 shadow-card transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100";
+// The sidebar's two cards that open a menu: the company at the top (CompanySwitch), your name at the bottom (YouMenu).
+// White on the page's ground with the current link's shadow, 56 px, the chevrons on the right; a grey hover.
+export const sideCardClass =
+  "press flex min-h-14 w-full min-w-0 items-center gap-3 rounded-2xl bg-surface py-2 pr-3 pl-2 text-left text-ink shadow-card hover:bg-surface-2";
+// The same company on a phone (the top of Dashboard and Properties): its tile and name in a 44 px pill.
+export const phoneCardClass =
+  "press flex min-h-11 max-w-full min-w-0 items-center gap-2 self-start rounded-2xl bg-surface py-1 pr-3 pl-1 text-left font-semibold text-ink shadow-card";
+// The menus those cards open (the browser's popover, side-menus in globals.css): a white list of menuItemClass rows.
+export const sideMenuClass = "rounded-2xl border border-line bg-surface p-1 text-ink shadow-card";
+// A hairline between a menu's groups (the companies, then Manage companies).
+export const menuRuleClass = "mx-2 my-1 border-t border-line";
+// A red count of what is late or due within 7 days in another company (the company menu), "9+" above nine.
+export const countBadgeClass =
+  "flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-danger px-1.5 text-xs leading-none font-bold text-on-primary";
+// The same news as a dot on the company card's tile, when another company has a count.
+export const countDotClass = "absolute -top-1 -right-1 size-2.5 rounded-full bg-danger ring-2 ring-surface";
+// Your initials in a 36 px circle (your name's card in the sidebar and the phone's You menu).
+export const avatarClass = "flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-soft text-xs font-bold text-on-brand-soft";
 // A dashed area to drop files on (Add documents, a logo or a property photo): blue while something is dragged over it.
 export const dropAreaClass = (over: boolean) => `rounded-2xl border-2 border-dashed ${over ? "border-brand bg-brand-soft" : "border-line"}`;
-// + New company at the rail's foot (administrators, fewer than 5 companies).
-export const railAddClass = "press flex size-11 shrink-0 items-center justify-center rounded-2xl border-2 border-dashed border-control text-xl text-muted hover:text-ink";
 // An on/off switch: a checkbox drawn as a 40 × 24 track with a knob (Settings → Notifications). Put it in a <label> with
 // its text, so the whole row is the tap area.
 export const switchClass =

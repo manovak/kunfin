@@ -59,9 +59,12 @@ for (const key of register) {
   if (!columns.get(table)?.has(column)) fail("G1 personal-data register", `${key} is in the register but not in the database (remove the row)`);
 }
 
-// G3: no real personal data in the repo. Allowed: the fake OIBs and placeholder addresses listed in CONSTRAINTS.md.
+// G3: no real personal data in the repo. Allowed: the fake OIBs, fake phone numbers and placeholder addresses listed in
+// CONSTRAINTS.md.
 const listed = (label, pattern) => new Set([...(new RegExp(`${label}[^\\n]*`).exec(constraints)?.[0] ?? "").matchAll(pattern)].map((m) => m[0].toLowerCase()));
 const fakeOibs = listed("Fake OIBs allowed", /\b\d{11}\b/g);
+// The UK's fiction range, +44 7700 900000 to 900999, while CONSTRAINTS.md allows it (Fake phone numbers allowed).
+const fictionPhone = listed("Fake phone numbers allowed", /\+44 7700 900\d{3}/g).size > 0 ? /^\+447700900\d{3}$/ : /^$/;
 const placeholderEmails = listed("Placeholder addresses allowed", /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi);
 const PLACEHOLDER_DOMAIN = /(^|\.)(example\.(com|org|net)|invalid|test|localhost)$/;
 // The OIB check digit (ISO 7064, MOD 11,10), as in lib/validate.ts.
@@ -89,7 +92,9 @@ for (const path of files) {
     const email = m[0].toLowerCase();
     if (!PLACEHOLDER_DOMAIN.test(email.split("@")[1]) && !placeholderEmails.has(email)) fail("G3 no real personal data", `${path}:${lineOf(body, m.index)} has an email address`);
   }
-  for (const m of body.matchAll(/\+\d{3}[ -]?\d{2}[ -]?\d{3}[ -]?\d{3,4}\b/g)) fail("G3 no real personal data", `${path}:${lineOf(body, m.index)} has a phone number`);
+  for (const m of body.matchAll(/\+\d{3}[ -]?\d{2}[ -]?\d{3}[ -]?\d{3,4}\b/g)) {
+    if (!fictionPhone.test(m[0].replace(/[ -]/g, ""))) fail("G3 no real personal data", `${path}:${lineOf(body, m.index)} has a phone number`);
+  }
 }
 
 // G4: a stored file's content is read only in lib/data/files.ts, where every read checks the login and the company.

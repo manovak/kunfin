@@ -36,10 +36,10 @@ Odlaziš zauvijek? Svoj račun možeš sam obrisati.
 
 ## Pretraživanje {#search}
 
-Pronađi nekretninu, karticu, majstora, postavku ili uputu tipkanjem.
+Pronađi nekretninu, karticu, stanara, majstora, postavku ili uputu tipkanjem.
 
 1. Pritisni **Pretraži** u izborniku (na mobitelu: polje za pretraživanje na nadzornoj ploči), ili pritisni **/** ili **Ctrl+K**.
-2. Upiši nekoliko slova: ulicu, „osiguranje”, ime majstora ili pitanje.
+2. Upiši nekoliko slova: ulicu, „osiguranje”, ime stanara ili majstora, ili pitanje.
 3. Odaberi rezultat strelicama i tipkom **Enter**, ili klikni na njega. **Esc** zatvara prozor.
 
 ## Snalaženje na nadzornoj ploči {#dashboard}
@@ -90,7 +90,7 @@ kunfin cilja na WCAG 2.2 razinu AA, standard koji koristi EU. Zadnja provjera 5.
 
 Sve radi i na mobitelu, s trakom na dnu umjesto izbornika.
 
-1. Traka na dnu vodi na nadzornu ploču, nekretnine, majstore i postavke.
+1. Traka na dnu vodi na nadzornu ploču, nekretnine, stanare i majstore; **Ti** otvara tvoj izbornik.
 2. Na nekretnini su kartice u redovima, po jedan za svaku skupinu (vlasnik, stanar, gosti).
-3. Pomoć i podrška nalazi se na dnu **Postavki**.
+3. **Ti** ima Moj račun, Postavke, Pomoć i podrška i Odjavu.
 4. U izborniku preglednika odaberi **Dodaj na početni zaslon**: kunfin se tada otvara kao aplikacija, sa svojom ikonom.

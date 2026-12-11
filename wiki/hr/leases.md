@@ -12,6 +12,16 @@ Najam sadrži stanare, datume, najamninu i depozit dugoročnog najma.
 
 > Karticu Najam i najamnina ima samo namjena **Dugoročni najam**. Vidi [Promjena namjene nekretnine](/help/properties/change-use).
 
+## Pregled svih stanara {#tenants}
+
+Svi koji sada žive u tvojim nekretninama i kako ih dobiti.
+
+1. Pritisni **Stanari** u izborniku (na mobitelu: u traci na dnu).
+2. Svaka kartica ima adresu stanara, telefon i e-poštu (dodirni za poziv ili poruku), kada ugovor ističe i od kada stanar tamo živi.
+3. Upiši ime ili adresu u pretragu da nekoga pronađeš; **Otvori** vodi na **Najam i najamnina** nekretnine.
+
+> Ovdje su samo stanari ugovora koji traju danas; bivši stanari ostaju u povijesti najmova svake nekretnine.
+
 ## Bilježenje primljene najamnine {#rent-received}
 
 Označi najamninu svakog mjeseca kad stigne, da se zakašnjela odmah vidi.

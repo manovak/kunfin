@@ -81,11 +81,11 @@ export const en = {
   // The app's search (app/(app)/app-search.tsx): the menu's row, its window, what it says before you type, and its groups.
   search: {
     open: "Search",
-    label: "Search properties, contractors, settings and how-tos",
-    hint: "Type a street, a tab, a contractor, a setting or a question.",
+    label: "Search properties, tenants, contractors, settings and how-tos",
+    hint: "Type a street, a tab, a tenant, a contractor, a setting or a question.",
     loading: "Loading…",
     noMatch: "Nothing matches “{query}”.",
-    groups: { places: "Properties", contractors: "Contractors", settings: "Settings", help: "How-tos" },
+    groups: { places: "Properties", tenants: "Tenants", contractors: "Contractors", settings: "Settings", help: "How-tos" },
   },
   // Send feedback (Help & feedback): a problem or an idea, sent to kunfin's GitHub (lib/feedback.ts).
   feedback: {
@@ -110,11 +110,20 @@ export const en = {
     errors: { required: "Required", tooLong: "Too long" },
   },
   nav: {
-    // The company rail (several companies): its label, and a company's red count for screen readers.
+    // The company card at the top of the menu (components/company-switch.tsx): its list, each company's properties and
+    // red count (for screen readers), the dot when another company has one, and Manage companies (owners).
     companies: "Companies",
+    switchCompany: "Switch company",
+    propertyCount: { one: "{n} property", few: "{n} properties", other: "{n} properties" },
     needsYou: "{n} late or due within 7 days",
+    otherNeedsYou: "something is late or due in another company",
+    manageCompanies: "Manage companies",
+    // Your name's card at the bottom of the menu, and the phone's You tab (components/you-menu.tsx).
+    you: "You",
+    yourMenu: "Your menu",
     main: "Main menu",
     properties: "Properties",
+    tenants: "Tenants",
     contractors: "Contractors",
     noProperties: "No properties yet.",
     rented: "Rented",
@@ -2171,6 +2180,22 @@ export const en = {
     body: "You are signed in, but an owner has not given this account access to the app yet.",
   },
   // Contractors (the main menu): who does the work, their contacts and their jobs from the maintenance log.
+  // The Tenants page (app/(app)/tenants): who lives in the company's properties today, a card each.
+  tenants: {
+    title: "Tenants",
+    description: "Who lives in your properties now, and how to reach them.",
+    search: "Search a name or an address",
+    open: "Open",
+    openLabel: "Open {name}",
+    none: "No one lives in your properties right now. A lease's tenants show here while it runs.",
+    noMatch: "Nothing matches “{query}”.",
+    until: "Lease until {date}",
+    untilFurther: "Lease until further notice",
+    since: "Tenant since {date} · {length}",
+    years: { one: "{n} year", few: "{n} years", other: "{n} years" },
+    months: { one: "{n} month", few: "{n} months", other: "{n} months" },
+    newHere: "this month",
+  },
   contractors: {
     title: "Contractors",
     description: "Who does the work on your properties, shared by all your companies.",

@@ -62,6 +62,7 @@ Files are personal data too when they hold it: signed leases, handover records, 
 **G6, where the data lives** (decided, not checked by a tool: it is the choice of host). When your tenants are in the EU, run kunfin and its database at a host in the EU. Every page with tenant data is rendered on the server and every file is in the database, so both are processed where the host is.
 
 Fake OIBs allowed in tests: `12345678903`.
+Fake phone numbers allowed: the UK's fiction range `+44 7700 900000` to `+44 7700 900999` (Ofcom keeps it for films and TV, never given to anyone), for the demo and tests (owner-approved, 11.12.2026).
 Placeholder addresses allowed: `support@kunfin.app`, kunfin's own public support address, Send feedback's recipient (`FEEDBACK_EMAIL` in lib/feedback.ts; not a person's data, agreed 5.12.2026); also any address at `example.com`, `example.org`, `example.net`, `.invalid` or `.test`.
 
 ### Measured, not yet enforced

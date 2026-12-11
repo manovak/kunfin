@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AttentionRow, describe, type AttentionContext } from "@/components/attention";
 import { DialogButton } from "@/components/dialog";
-import { CompanyRail } from "@/components/company-rail";
+import { CompanySwitch } from "@/components/company-switch";
 import { DoneList } from "@/components/done-list";
 import { HomeCalendar } from "@/components/home-calendar";
 import { groupAttention } from "@/lib/attention";
@@ -75,10 +75,13 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
 
   return (
     <div className="flex flex-col gap-6">
-      <CompanyRail t={all} member={member} phone />
+      {/* The company you are in, on a phone (two companies or more): the sidebar is hidden there. */}
+      <div className="md:hidden">
+        <CompanySwitch t={all} locale={locale} phone />
+      </div>
       {/* A phone has no sidebar, so the app's search opens from here (app-search.tsx). */}
       <div className="md:hidden">
-        <SearchOpener t={all.search} kind="field" />
+        <SearchOpener t={all.search} />
       </div>
       {/* The currency the amounts show in, top right; under the greeting on a phone. */}
       <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">

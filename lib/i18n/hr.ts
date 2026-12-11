@@ -74,11 +74,11 @@ export const hr: Messages = {
   },
   search: {
     open: "Pretraži",
-    label: "Pretraži nekretnine, majstore, postavke i upute",
-    hint: "Upiši ulicu, karticu, majstora, postavku ili pitanje.",
+    label: "Pretraži nekretnine, stanare, majstore, postavke i upute",
+    hint: "Upiši ulicu, karticu, stanara, majstora, postavku ili pitanje.",
     loading: "Učitavanje…",
     noMatch: "Ništa ne odgovara „{query}”.",
-    groups: { places: "Nekretnine", contractors: "Majstori", settings: "Postavke", help: "Upute" },
+    groups: { places: "Nekretnine", tenants: "Stanari", contractors: "Majstori", settings: "Postavke", help: "Upute" },
   },
   feedback: {
     cardTitle: "Nešto ne radi? Imaš ideju?",
@@ -102,11 +102,20 @@ export const hr: Messages = {
     errors: { required: "Obavezno", tooLong: "Predugo" },
   },
   nav: {
-    // Traka tvrtki (više tvrtki): njezin naziv i crveni broj tvrtke za čitače zaslona.
+    // Kartica tvrtke na vrhu izbornika (components/company-switch.tsx): popis, nekretnine i crveni broj svake tvrtke (za
+    // čitače zaslona), točka kad ga ima druga tvrtka, i Upravljaj tvrtkama (vlasnici).
     companies: "Tvrtke",
+    switchCompany: "Promijeni tvrtku",
+    propertyCount: { one: "{n} nekretnina", few: "{n} nekretnine", other: "{n} nekretnina" },
     needsYou: "{n} kasni ili dospijeva u 7 dana",
+    otherNeedsYou: "u drugoj tvrtki nešto kasni ili uskoro dospijeva",
+    manageCompanies: "Upravljaj tvrtkama",
+    // Kartica s tvojim imenom na dnu izbornika i kartica Ti na mobitelu (components/you-menu.tsx).
+    you: "Ti",
+    yourMenu: "Tvoj izbornik",
     main: "Glavni izbornik",
     properties: "Nekretnine",
+    tenants: "Stanari",
     contractors: "Majstori",
     noProperties: "Još nema nekretnina.",
     rented: "Iznajmljeno",
@@ -2101,6 +2110,22 @@ export const hr: Messages = {
   noAccess: {
     title: "Još nema pristupa",
     body: "Prijava je uspjela, ali vlasnik ovom računu još nije odobrio pristup aplikaciji.",
+  },
+  // Stranica Stanari (app/(app)/tenants): tko danas živi u nekretninama tvrtke, kartica za svakoga.
+  tenants: {
+    title: "Stanari",
+    description: "Tko sada živi u tvojim nekretninama i kako ih dobiti.",
+    search: "Traži ime ili adresu",
+    open: "Otvori",
+    openLabel: "Otvori {name}",
+    none: "Trenutno nitko ne živi u tvojim nekretninama. Stanari ugovora prikazuju se ovdje dok ugovor traje.",
+    noMatch: "Ništa ne odgovara “{query}”.",
+    until: "Ugovor do {date}",
+    untilFurther: "Ugovor na neodređeno",
+    since: "Stanar od {date} · {length}",
+    years: { one: "{n} godina", few: "{n} godine", other: "{n} godina" },
+    months: { one: "{n} mjesec", few: "{n} mjeseca", other: "{n} mjeseci" },
+    newHere: "ovaj mjesec",
   },
   contractors: {
     title: "Majstori",

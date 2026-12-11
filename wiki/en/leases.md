@@ -12,6 +12,16 @@ A lease holds the tenants, the dates, the rent and the deposit of a long-term re
 
 > Only the property's use **Long-term rental** has Lease & rent. See [Change a property's use](/help/properties/change-use).
 
+## See all your tenants {#tenants}
+
+Everyone who lives in your properties now, and how to reach them.
+
+1. Press **Tenants** in the menu (on a phone: in the bottom bar).
+2. Each card has the tenant's address, phone and email (tap to call or write), when the lease ends and since when they live there.
+3. Type a name or an address in the search to find someone; **Open** goes to the property's **Lease & rent**.
+
+> Only tenants of leases running today show here; former tenants stay in each property's lease history.
+
 ## Record rent received {#rent-received}
 
 Tick each month's rent as it comes in, so a late one stands out.

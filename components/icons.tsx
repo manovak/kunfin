@@ -157,6 +157,23 @@ export function ChevronDownIcon() {
   );
 }
 
+// Up and down: a card that opens a menu (the sidebar's company and your name).
+export function ChevronsUpDownIcon() {
+  return (
+    <svg {...base}>
+      <path d="M8 9l4-4 4 4M8 15l4 4 4-4" />
+    </svg>
+  );
+}
+
+export function SignOutIcon() {
+  return (
+    <svg {...base}>
+      <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4" />
+    </svg>
+  );
+}
+
 // The 16 px chevrons of a back link ("‹ Settings") and of a row that opens a page (the Settings list on a phone): the
 // typed ‹ › sit low beside text and are read out by screen readers.
 export function ChevronLeftIcon() {

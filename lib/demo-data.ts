@@ -5,8 +5,8 @@ import { addDays, addMonths, onDay, shiftDate } from "./lease-rules.ts";
 // The demo's made-up data (DEMO_MODE=1, lib/data/demo.ts loads it every night): three companies with fourteen
 // properties in six countries and three currencies, 2-3 years of history, photos (demo/photos, free stock photos: see
 // SOURCES.md there) and sample PDFs, every date counted back (and on) from today so rent, reminders and leases always
-// look current. Names, addresses and numbers are invented (CONSTRAINTS.md G3); emails are at example.com and there
-// are no phone numbers. Pure: the files are described here (a photo's name, a PDF's text) and made by the loader.
+// look current. Names, addresses and numbers are invented (CONSTRAINTS.md G3); emails are at example.com and phone
+// numbers in the UK's fiction range (+44 7700 900xxx, never anyone's). Pure: the files are described here (a photo's name, a PDF's text) and made by the loader.
 
 type Row = Record<string, unknown>;
 export type DemoPerson = "admin" | "owner" | "editor" | "viewer";
@@ -86,11 +86,15 @@ export function demoData(today: string, people: Record<DemoPerson, string>): Dem
     { organization_id: cs, user_id: people.viewer, role: "viewer" },
   ];
 
+  // A phone number for each of the demo's people, one after another from the UK's fiction range (CONSTRAINTS.md G3).
+  let phones = 100;
+  const phone = () => `+447700900${phones++}`;
+
   // Suppliers and contractors, shared by both companies.
   const supplier = (name: string, category: "bills" | "maintenance", country: string, city: string, trades: string[] = [], contact?: [string, string, string]) => {
     const company = id();
     t.company.push({ id: company, name, category, country, city, trades });
-    if (contact) t.company_contact.push({ id: id(), company_id: company, name: contact[0], role: contact[1], email: contact[2], is_main: true });
+    if (contact) t.company_contact.push({ id: id(), company_id: company, name: contact[0], role: contact[1], email: contact[2], phone: phone(), is_main: true });
     return company;
   };
   const adriaPower = supplier("Adria Energija", "bills", "HR", "Zagreb");
@@ -138,7 +142,7 @@ export function demoData(today: string, people: Record<DemoPerson, string>): Dem
     const l = id();
     t.lease.push({ id: l, property_id: p.id, notice_months: 2, currency: p.currency, ...values });
     for (const [first, lastName] of tenants) {
-      t.tenant.push({ id: id(), lease_id: l, first_name: first, last_name: lastName, email: `${first}.${lastName}`.toLowerCase().normalize("NFD").replace(/[^a-z.]/g, "") + "@example.com" });
+      t.tenant.push({ id: id(), lease_id: l, first_name: first, last_name: lastName, phone: phone(), email: `${first}.${lastName}`.toLowerCase().normalize("NFD").replace(/[^a-z.]/g, "") + "@example.com" });
     }
     for (const [from, cents] of rents) t.rent_period.push({ id: id(), lease_id: l, valid_from: from, amount_cents: cents, currency: p.currency });
     if (paidUntil) {

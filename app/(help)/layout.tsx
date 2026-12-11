@@ -20,7 +20,7 @@ export { generateMetadata } from "@/app/(app)/layout";
 // how-tos, and the version line. A phone keeps the tab bar; each page has its own way back there. Help is a company's
 // page (/c/<slug>/help/…), like the Dashboard.
 export default async function HelpLayout({ children }: { children: ReactNode }) {
-  const { t, organization, base, topics, entries, back, feedback } = await getHelpContext();
+  const { member, t, organization, base, topics, entries, back, feedback } = await getHelpContext();
   if (organization.missing) notFound();
   if (!organization.named && organization.slug) redirect(companyPath(organization, await requestPath()));
   return (
@@ -72,7 +72,7 @@ export default async function HelpLayout({ children }: { children: ReactNode }) 
         <div className="mx-auto max-w-page">{children}</div>
       </main>
 
-      <TabBar t={t} base={base} />
+      <TabBar t={t} base={base} member={member} />
     </div>
   );
 }

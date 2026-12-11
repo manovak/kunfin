@@ -46,7 +46,7 @@ export default async function SettingsLayout({ children }: { children: ReactNode
         <div className="mx-auto max-w-page">{children}</div>
       </main>
 
-      <TabBar t={t} base={base} />
+      <TabBar t={t} base={base} member={member} />
     </div>
   );
 }
