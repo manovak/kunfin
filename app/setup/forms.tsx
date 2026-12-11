@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { Field } from "@/components/form-parts";
 import type { Messages } from "@/lib/i18n/en";
-import { buttonClass, buttonRowClass, errorTextClass, secondaryButtonClass } from "@/lib/ui";
+import { buttonClass, errorTextClass, secondaryButtonClass, wizardButtonRowClass } from "@/lib/ui";
 import { createAccount, createCompany, enterCode, type AccountState, type CodeState, type CompanyState } from "./actions";
 
 type T = Messages["setup"];
@@ -26,7 +26,7 @@ export function CodeForm({ t }: { t: T }) {
         hint={t.code.hint}
         error={state.error ? t.code[state.error] : undefined}
       />
-      <div className={buttonRowClass}>
+      <div className={wizardButtonRowClass}>
         <Link href="/setup" className={`${secondaryButtonClass} inline-flex items-center justify-center`}>
           {t.back}
         </Link>
@@ -61,7 +61,7 @@ export function AccountForm({ t }: { t: T }) {
           {a.failed}
         </p>
       )}
-      <div className={buttonRowClass}>
+      <div className={wizardButtonRowClass}>
         <Link href="/setup?step=code" className={`${secondaryButtonClass} inline-flex items-center justify-center`}>
           {t.back}
         </Link>
@@ -93,7 +93,7 @@ export function CompanyForm({ t }: { t: T }) {
           {c.failed}
         </p>
       )}
-      <div className={buttonRowClass}>
+      <div className={wizardButtonRowClass}>
         <Link href="/setup?step=backup" className={`${secondaryButtonClass} inline-flex items-center justify-center`}>
           {t.back}
         </Link>

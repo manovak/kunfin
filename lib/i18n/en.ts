@@ -1315,9 +1315,9 @@ export const en = {
     },
     code: {
       title: "Setup code",
-      lead: "Type the code you set as {name}. It shows that this copy is yours.",
+      lead: "Type the code you chose when you installed kunfin: the value of the environment variable {name}. It shows that this copy is yours.",
       label: "Setup code",
-      hint: "It's in this app's environment variables, where you set DATABASE_URL.",
+      hint: "Can't find it? Open this app's settings at your host (where DATABASE_URL is) and look for SETUP_CODE. If you change it there, restart kunfin first.",
       wrong: "That isn't the setup code.",
       limited: "Too many tries. Wait 15 minutes, then try again.",
     },
@@ -1406,7 +1406,7 @@ export const en = {
       homeRent: "Rent due: {amount}",
       tenantRent: "Rent from {tenants}",
       backup: "Make a backup",
-      backupHint: "All companies · every 30 days",
+      backupHint: "All companies · every 6 months",
       tenantReview: "Former tenant's data",
       tenantReviewOf: "{name}, tenant until {date}",
       depositReturn: "Deposit return not recorded",
@@ -1524,7 +1524,7 @@ export const en = {
           title: "You look after your tenants' and guests' personal data (GDPR).",
           text: "Keep only what you need, keep it safe, tell them what you hold when they ask (One person's data), and remove it when it's no longer needed (Former tenants).",
         },
-        { title: "You make the backups.", text: "kunfin reminds administrators after 30 days; keep the copies somewhere safe and private." },
+        { title: "You make the backups.", text: "kunfin reminds administrators after 6 months; keep the copies somewhere safe and private." },
         { title: "You keep it up to date.", text: "The app and its database, and your Supabase and hosting accounts secure." },
         { title: "It comes as is.", text: "kunfin is shared under the MIT License below, without warranty." },
       ],
@@ -2010,7 +2010,7 @@ export const en = {
         today: "today",
         ago: { one: "{n} day ago", few: "{n} days ago", other: "{n} days ago" },
         none: "None yet",
-        hint: "A reminder on the Dashboard once it's over 30 days old.",
+        hint: "A reminder on the Dashboard once it's over 6 months old.",
       },
       // Check a backup: a ZIP opened in the browser, counted and checked; nothing is restored or uploaded.
       check: {

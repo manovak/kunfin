@@ -30,6 +30,8 @@ export const secondaryButtonClass =
 // The buttons at the foot of a window or a question (Cancel and Save, Cancel and Remove): on a phone two equal halves side
 // by side, from sm on the right in a row. A third (a window's Remove, Center) takes a full row under them on a phone.
 export const buttonRowClass = "grid grid-cols-2 gap-2 *:w-full sm:flex sm:justify-end sm:*:w-auto";
+// A step of the setup wizard: Back in the bottom left corner, Next (or the step's own button) in the right.
+export const wizardButtonRowClass = `${buttonRowClass} sm:*:first:mr-auto`;
 // That third one (or more: Move, Archive, Delete): on a phone one row under them, each growing to fill it and wrapping only
 // when they don't fit, so the footer stays two rows; from sm first and pushed left.
 export const buttonRowStartClass = "col-span-2 order-last flex flex-wrap gap-2 *:grow sm:order-none sm:mr-auto sm:*:grow-0";
