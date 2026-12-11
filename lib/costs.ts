@@ -8,19 +8,19 @@ import type { Messages } from "@/lib/i18n/en";
 import { formatMoney, type Locale } from "@/lib/i18n/locale";
 import { UUID } from "@/lib/properties";
 import { FREQUENCIES, UTILITY_KINDS } from "@/lib/validate";
-import type { Tables } from "@/lib/supabase/database.types";
+import type { Row } from "@/lib/data/rows";
 import { canEdit } from "@/lib/roles";
 import { countryName, isCountry } from "@/lib/countries";
 import { pickList } from "@/lib/supplier-catalog";
 import type { CatalogKind } from "@/lib/supplier-directory";
 
-export type Company = Tables<"company">;
-export type ContractAmount = Tables<"contract_amount">;
+export type Company = Row<"company">;
+export type ContractAmount = Row<"contract_amount">;
 type PaidTo = { company: Pick<Company, "name"> | null };
 // Who a utility or a fixed cost is paid to over time (lib/providers.ts), oldest first, each with its company's name.
-export type Provider = Tables<"provider"> & PaidTo;
-export type Contract = Tables<"contract"> & PaidTo & { contract_amount: ContractAmount[]; provider: Provider[] };
-export type Expense = Tables<"expense"> & PaidTo;
+export type Provider = Row<"provider"> & PaidTo;
+export type Contract = Row<"contract"> & PaidTo & { contract_amount: ContractAmount[]; provider: Provider[] };
+export type Expense = Row<"expense"> & PaidTo;
 
 // A property's fixed costs (oldest first, amounts by month) and one-off costs (newest first), in the companies you can
 // see (lib/data/costs.ts).
@@ -46,8 +46,8 @@ export const listCompanies = cache(async (): Promise<Company[]> => {
   return actor ? listSuppliers(actor) : [];
 });
 
-export type TenantBill = Tables<"tenant_bill">;
-export type Utility = Tables<"utility"> & { tenant_bill: TenantBill[]; provider: Provider[] };
+export type TenantBill = Row<"tenant_bill">;
+export type Utility = Row<"utility"> & { tenant_bill: TenantBill[]; provider: Provider[] };
 // A property's utilities (paid by the tenant) with all their bills, by month; the page sorts them by type.
 export const getUtilities = cache(async (propertyId: string): Promise<Utility[]> => {
   const actor = await getActor();

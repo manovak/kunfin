@@ -2,9 +2,9 @@ import { cache } from "react";
 import { getActor } from "@/lib/auth";
 import { maintenanceOf, maintenanceReminders } from "@/lib/data/costs";
 import { UUID } from "@/lib/properties";
-import type { Tables } from "@/lib/supabase/database.types";
+import type { Row } from "@/lib/data/rows";
 
-export type MaintenanceEntry = Tables<"maintenance"> & { company: { name: string } | null };
+export type MaintenanceEntry = Row<"maintenance"> & { company: { name: string } | null };
 
 // A property's maintenance log, newest first. A removed entry (Remove in its dialog) is kept in the database but left
 // out here, so it shows nowhere and counts in no result.

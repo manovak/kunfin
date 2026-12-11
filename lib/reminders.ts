@@ -12,10 +12,10 @@ import { listCancelledDeposits, listLeasesWithRent, listTenantReviews } from "@/
 import { getOrganization } from "@/lib/organization";
 import { listCompanyProperties, UUID } from "@/lib/properties";
 import { contractReminder } from "@/lib/providers";
-import type { Tables } from "@/lib/supabase/database.types";
+import type { Row } from "@/lib/data/rows";
 import { canEdit } from "@/lib/roles";
 
-export type Reminder = Tables<"reminder">;
+export type Reminder = Row<"reminder">;
 
 // Owners and editors change and tick off any reminder; viewers none (the database checks the same).
 export const canEditReminder = (member: Pick<Member, "role">) => canEdit(member);

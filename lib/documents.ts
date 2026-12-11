@@ -3,10 +3,10 @@ import { getActor, type Member } from "@/lib/auth";
 import { documentsOf, findDocument, removeItemDocuments as removeItemRows } from "@/lib/data/documents";
 import { formatDate, todayIso } from "@/lib/i18n/locale";
 import { UUID } from "@/lib/properties";
-import type { Tables } from "@/lib/supabase/database.types";
+import type { Row } from "@/lib/data/rows";
 import { canEdit } from "@/lib/roles";
 
-export type DocumentRow = Tables<"document">;
+export type DocumentRow = Row<"document">;
 export const DOCUMENT_BUCKET = "documents"; // the Supabase version's private bucket: a backup's documents/ folder
 
 // An item removed as added by mistake takes its documents with it (a one-off cost's receipts, a fixed cost's or a
