@@ -29,7 +29,7 @@ export default async function SettingsLayout({ children }: { children: ReactNode
       <a href="#main" className={skipLinkClass}>
         {t.common.skipToContent}
       </a>
-      <nav aria-label={t.settings.title} className="hidden w-60 min-w-0 shrink-0 flex-col gap-5 py-6 pl-4 md:sticky md:top-0 md:flex md:h-screen">
+      <nav aria-label={t.settings.title} className="hidden w-60 min-w-0 shrink-0 flex-col gap-5 py-6 pl-4 md:sticky md:flex md:below-bar">
         <Link href={base} className="flex min-h-10 min-w-0 items-center gap-1.5 px-3.5 text-sm text-muted hover:text-ink">
           <ChevronLeftIcon />
           <span className="truncate">{t.settings.back.replace("{name}", name || APP_NAME)}</span>

@@ -2,7 +2,8 @@
 
 import { useActionState, useId, useState, type ReactNode } from "react";
 import { removeDocument, updateDocument } from "@/app/(app)/documents/actions";
-import { DialogButton, DialogFooter, useCloseWhenDone } from "@/components/dialog";
+import { useAppSettings } from "@/components/app-settings";
+import { DialogButton, DialogFooter, LockedButton, useCloseWhenDone } from "@/components/dialog";
 import { FilesField, uploadDocuments } from "@/components/document-upload";
 import { ExtraSelect, type ExtraChoices } from "@/components/extra-parts";
 import { Field, Select } from "@/components/form-parts";
@@ -28,6 +29,8 @@ export function AddDocumentsDialog({ label, ariaLabel, buttonClassName, t, prope
   extras?: ExtraChoices;
   extra?: string;
 }) {
+  const { demo } = useAppSettings();
+  if (demo) return <LockedButton label={label} className={buttonClassName} />; // the demo takes no files
   return (
     <DialogButton label={label} ariaLabel={ariaLabel} buttonClassName={buttonClassName} title={t.add} width="max-w-lg">
       <AddDocuments t={t} propertyId={propertyId} categories={categories} extras={extras} extra={extra} />

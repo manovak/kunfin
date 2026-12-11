@@ -5,8 +5,10 @@
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   // After a form's server action redirects, Next.js fetches the next page from this server to send it along. It asks
-  // the site's public address, which a host's server can't always reach from inside (Hostinger can't): ask this
-  // server directly instead. Next's own setting for it (internal; without it Next falls back to a plain page change).
+  // the site's public address, which a host's server can't always reach from inside (Hostinger can't), and may wait on
+  // it: ask this server's own port instead. Next's own setting for it (internal). Under LiteSpeed (Hostinger) the app
+  // listens on a socket LiteSpeed hands it, not on PORT, so this fails at once too and Next falls back to a plain page
+  // change: "failed to get redirect response" in the log there is expected and harmless (one more round trip).
   if (process.env.NODE_ENV === "production" && !process.env.__NEXT_PRIVATE_ORIGIN) {
     process.env.__NEXT_PRIVATE_ORIGIN = `http://127.0.0.1:${process.env.PORT ?? 3000}`;
   }

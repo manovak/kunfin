@@ -47,13 +47,14 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       data-theme={theme === "system" ? undefined : theme}
       data-motion={member?.motion === "less" ? "less" : undefined}
       data-shortcuts={member?.shortcuts === false ? "off" : undefined}
+      data-demo={isDemo() ? "" : undefined}
       className={`${plex.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">
         <AppSettings locale={locale} common={messages(locale).common} timeZone={timeZone} demo={isDemo()}>
           {isDemo() && (
             <div className={demoBannerClass}>
-              <p>{messages(locale).common.demo.banner}</p>
+              <p className="md:min-w-0 md:truncate">{messages(locale).common.demo.banner}</p>
               {/* Signed in: back to the sign-in page, to try another role. */}
               {member && (
                 <form action={signOut}>
