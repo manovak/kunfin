@@ -28,6 +28,7 @@ import {
   stepTitleClass,
   warningClass,
 } from "@/lib/ui";
+import { RestoreButton } from "../(settings)/settings/restore-button";
 import { checkAgain } from "./actions";
 import { AccountForm, CodeForm, CompanyForm } from "./forms";
 
@@ -43,7 +44,7 @@ const STEPS = 5;
 // 4 the backup question and the first company, 5 ready. With a company it's done: the page sends you into kunfin.
 export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
   const t = messages("en").setup;
-  const step = (await searchParams).step;
+  const { step, restored } = await searchParams;
   if (!process.env.DATABASE_URL) return <NoDatabase t={t} />;
   const started = dbStartup();
   if (started?.state === "failed") return <DatabaseError t={t} message={started.message} />;
@@ -68,11 +69,12 @@ export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
   if (!member?.isAdmin) redirect("/login");
   const companies = await companyCount();
   if (step === "done" && companies > 0) {
-    const company = (await listOrganizations())[0];
-    return <DoneStep t={t} name={member.name} company={company ? shownName(company) : ""} />;
+    const names = (await listOrganizations()).map(shownName);
+    return <DoneStep t={t} name={member.name} companies={names} restored={restored === "1"} />;
   }
   if (companies > 0) redirect("/");
   if (step === "company") return <CompanyStep t={t} />;
+  if (step === "restore") return <RestoreStep t={t} />;
   return <BackupStep t={t} />;
 }
 
@@ -298,42 +300,58 @@ function AccountStep({ t }: { t: T }) {
   );
 }
 
-// Do you have a backup? Restoring one comes later: its card shows, greyed out ("Coming soon"); start empty is picked.
+// Do you have a backup? Yes goes to the restore step, No to the first company (picked at first).
 function BackupStep({ t }: { t: T }) {
   const b = t.backup;
   return (
     <Wizard t={t} step={4}>
-      <fieldset className="flex flex-col gap-4">
-        <legend className="contents">
-          <Heading title={b.title} lead={b.lead} />
-        </legend>
-        <div className="grid grid-cols-2 gap-2">
-          <label className={`${iconChoiceClass} cursor-not-allowed opacity-60`}>
-            <input type="radio" name="backup" value="restore" disabled className="sr-only" />
-            <span className={iconChoiceIconClass}>
-              <DatabaseIcon />
-            </span>
-            <span>
-              {b.yes}
-              <span className={iconChoiceHintClass}>{b.yesHint}</span>
-            </span>
-          </label>
-          <label className={iconChoiceClass}>
-            <input type="radio" name="backup" value="empty" defaultChecked className="sr-only" />
-            <span className={iconChoiceIconClass}>
-              <PlusIcon />
-            </span>
-            <span>
-              {b.no}
-              <span className={iconChoiceHintClass}>{b.noHint}</span>
-            </span>
-          </label>
+      <form action="/setup" method="get" className="flex flex-col gap-4">
+        <fieldset className="flex flex-col gap-4">
+          <legend className="contents">
+            <Heading title={b.title} lead={b.lead} />
+          </legend>
+          <div className="grid grid-cols-2 gap-2">
+            <label className={iconChoiceClass}>
+              <input type="radio" name="step" value="restore" className="sr-only" />
+              <span className={iconChoiceIconClass}>
+                <DatabaseIcon />
+              </span>
+              <span>
+                {b.yes}
+                <span className={iconChoiceHintClass}>{b.yesHint}</span>
+              </span>
+            </label>
+            <label className={iconChoiceClass}>
+              <input type="radio" name="step" value="company" defaultChecked className="sr-only" />
+              <span className={iconChoiceIconClass}>
+                <PlusIcon />
+              </span>
+              <span>
+                {b.no}
+                <span className={iconChoiceHintClass}>{b.noHint}</span>
+              </span>
+            </label>
+          </div>
+        </fieldset>
+        <div className={buttonRowClass}>
+          <span aria-hidden="true" className="sm:hidden" />
+          <button className={primaryLink}>{t.next}</button>
         </div>
-      </fieldset>
+      </form>
+    </Wizard>
+  );
+}
+
+// Restore your backup: the same restore as Settings → Backup & Export (in English, as the wizard is), then on to Done.
+function RestoreStep({ t }: { t: T }) {
+  const b = t.backup;
+  return (
+    <Wizard t={t} step={4}>
+      <Heading title={b.restoreTitle} lead={b.restoreLead} />
+      <RestoreButton t={messages("en").settings.backup.restore} next="/setup?step=done&restored=1" />
       <div className={buttonRowClass}>
-        <span aria-hidden="true" className="sm:hidden" />
-        <Link href="/setup?step=company" className={primaryLink}>
-          {t.next}
+        <Link href="/setup?step=backup" className={secondaryLink}>
+          {t.back}
         </Link>
       </div>
     </Wizard>
@@ -349,14 +367,15 @@ function CompanyStep({ t }: { t: T }) {
   );
 }
 
-function DoneStep({ t, name, company }: { t: T; name: string; company: string }) {
+// restored: the wizard's restore brought a backup back (its companies, not a new one).
+function DoneStep({ t, name, companies, restored }: { t: T; name: string; companies: string[]; restored: boolean }) {
   const d = t.done;
   return (
     <Wizard t={t} step={5}>
-      <Heading title={d.title} lead={d.lead} />
+      <Heading title={d.title} lead={restored ? d.restoredLead : d.lead} />
       <ul className="flex flex-col gap-2">
         <Done title={d.account} detail={d.accountDetail.replace("{name}", name)} />
-        <Done title={d.company} detail={company} />
+        <Done title={restored ? d.restoredCompany : d.company} detail={restored ? companies.join(", ") : (companies[0] ?? "")} />
         <Done title={d.closed} detail={d.closedDetail} />
       </ul>
       <p className={noteClass}>{d.note}</p>

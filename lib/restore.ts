@@ -33,6 +33,7 @@ function isObject(value: unknown): value is Row {
 const PEOPLE: [BackupTable, string[]][] = [
   ["reminder", ["created_by", "done_by"]],
   ["document", ["uploaded_by"]],
+  ["rent_payment", ["created_by"]],
 ];
 
 // Every person in the backup becomes the owner restoring it (me): logins are not in a backup, so co-owners are added

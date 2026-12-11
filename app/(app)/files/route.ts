@@ -1,6 +1,20 @@
 import { getActor } from "@/lib/auth";
 import { NoAccess, Refused } from "@/lib/data/access";
-import { MAX_FILE_BYTES, storeUpload } from "@/lib/data/files";
+import { fileForBackup, MAX_FILE_BYTES, storeUpload } from "@/lib/data/files";
+import { fileResponse } from "@/lib/file-response";
+
+// A file for the backup: GET /files?path=<its path>, administrators only (lib/data/files.ts fileForBackup).
+export async function GET(request: Request) {
+  const actor = await getActor();
+  if (!actor) return new Response("Not signed in", { status: 401 });
+  try {
+    const file = await fileForBackup(actor, new URL(request.url).searchParams.get("path") ?? "");
+    return file ? fileResponse(file, { download: true }) : new Response("Not found", { status: 404 });
+  } catch (error) {
+    if (error instanceof NoAccess) return new Response("Not found", { status: 404 });
+    throw error;
+  }
+}
 
 // An upload (lib/upload.ts sendFile): PUT /files?path=<the path its prepare step gave>, the file as the body. Signed
 // in, and allowed to write what the path is for (lib/data/files.ts); at most 5 MB, read no further than that. A
