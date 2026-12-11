@@ -6,11 +6,11 @@ import { todayIso } from "@/lib/i18n/locale";
 import { splitLeases } from "@/lib/lease-rules";
 import { tenantReviews } from "@/lib/tenant-review";
 import { UUID } from "@/lib/properties";
-import type { Tables } from "@/lib/supabase/database.types";
+import type { Row } from "@/lib/data/rows";
 
-export type Tenant = Tables<"tenant">;
-export type RentPeriod = Tables<"rent_period">;
-export type Lease = Tables<"lease"> & { tenant: Tenant[]; rent_period: RentPeriod[]; rent_payment: Pick<Tables<"rent_payment">, "month" | "paid_on">[] };
+export type Tenant = Row<"tenant">;
+export type RentPeriod = Row<"rent_period">;
+export type Lease = Row<"lease"> & { tenant: Tenant[]; rent_period: RentPeriod[]; rent_payment: Pick<Row<"rent_payment">, "month" | "paid_on">[] };
 
 // Leases with their tenants (removed ones left out), rents and months paid (lib/data/leases.ts), in the companies you
 // can see.

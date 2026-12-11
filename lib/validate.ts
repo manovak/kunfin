@@ -5,7 +5,7 @@ import { photoPlace } from "./photo.ts";
 import { rentOutsideLease, shiftDate } from "./lease-rules.ts";
 import { isUse, type UsePeriod } from "./uses.ts";
 
-// Same limits as the database check and the Supabase "minimum password length" setting.
+// Same limits as the database check and the sign-in (lib/data/auth.ts).
 export const NAME_MAX = 100;
 export const PASSWORD_MIN = 8;
 

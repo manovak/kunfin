@@ -7,8 +7,6 @@ import { titled } from "@/lib/page-title";
 
 export const generateMetadata = titled((t) => t.settings.sections.about);
 
-const DB_PUSH = "npx supabase db push";
-
 // About (everyone): which kunfin this is, how to update it (administrators: they run the copy), what its owner is
 // responsible for, and the license in full (the version line's MIT License link opens this page).
 export default async function AboutPage() {
@@ -22,7 +20,6 @@ export default async function AboutPage() {
       ))}
     </ol>
   );
-  const [before, after] = a.databaseStep.split("{command}");
 
   return (
     <div className="flex flex-col gap-5">
@@ -56,11 +53,7 @@ export default async function AboutPage() {
             </div>
             <div className={settingRowClass}>
               <span className={settingLabelClass}>{a.database}</span>
-              <span className="min-w-0 flex-1 text-sm">
-                {before}
-                <code className="rounded-md bg-surface-2 px-1.5 py-0.5">{DB_PUSH}</code>
-                {after}
-              </span>
+              <span className="min-w-0 flex-1 text-sm">{a.databaseStep}</span>
             </div>
           </section>
         )}

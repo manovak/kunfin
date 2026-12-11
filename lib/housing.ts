@@ -1,14 +1,14 @@
 import { cache } from "react";
 import { getActor } from "@/lib/auth";
 import { homeLeases } from "@/lib/data/housing";
-import type { Tables } from "@/lib/supabase/database.types";
+import type { Row } from "@/lib/data/rows";
 
 // A home rented from someone (Housing, docs/property-uses.md §4): its agreement (one open per property; a cancelled one
 // is kept but counts nothing, so it is left out here) with its rent over time, soonest first (lib/data/housing.ts). A
 // rented extra's agreement sits on its main property too, marked with extra_id (docs/property-types-extras.md §4):
 // getHomeLease reads the property's own (extraId null) or one extra's, getExtraHomeLeases all of a property's extras'.
-export type HomeRent = Tables<"home_rent">;
-export type HomeLease = Omit<Tables<"home_lease">, "landlord_name"> & { landlord_name: string; home_rent: HomeRent[]; rent_payment: Pick<Tables<"rent_payment">, "month" | "paid_on">[] };
+export type HomeRent = Row<"home_rent">;
+export type HomeLease = Omit<Row<"home_lease">, "landlord_name"> & { landlord_name: string; home_rent: HomeRent[]; rent_payment: Pick<Row<"rent_payment">, "month" | "paid_on">[] };
 
 // The agreement runs until its end date has passed (empty: until further notice).
 export const agreementRuns = (lease: { end_date: string | null }, today: string) => lease.end_date === null || lease.end_date >= today;

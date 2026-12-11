@@ -1,11 +1,11 @@
 import { cache } from "react";
 import { getActor } from "@/lib/auth";
 import { bookingsOf } from "@/lib/data/leases";
-import type { Tables } from "@/lib/supabase/database.types";
+import type { Row } from "@/lib/data/rows";
 
 // A short-term rental's bookings (Bookings, docs/property-uses.md §3), newest check-in first, in the companies you can
 // see (lib/data/leases.ts).
-export type Booking = Tables<"booking">;
+export type Booking = Row<"booking">;
 
 export const getBookings = cache(async (propertyId: string): Promise<Booking[]> => {
   const actor = await getActor();

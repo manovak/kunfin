@@ -2,17 +2,17 @@ import { cache } from "react";
 import { getActor } from "@/lib/auth";
 import { contractorJobs, getContractor as findContractor, listContractors as allContractors } from "@/lib/data/suppliers";
 import { UUID } from "@/lib/properties";
-import type { Tables } from "@/lib/supabase/database.types";
+import type { Row } from "@/lib/data/rows";
 
 // Contractors as the pages read them: the maintenance companies (shared by all your companies) with their contacts
 // (lib/data/suppliers.ts).
-export type Contact = Tables<"company_contact">;
-export type Contractor = Tables<"company"> & { company_contact: Contact[] };
+export type Contact = Row<"company_contact">;
+export type Contractor = Row<"company"> & { company_contact: Contact[] };
 // A job from the maintenance log that a contractor did, with its property's street and its documents (offers,
 // invoices, warranties); only the companies you can see, so only their documents.
-export type ContractorJob = Pick<Tables<"maintenance">, "id" | "done_on" | "work" | "cost_cents" | "currency" | "property_id"> & {
+export type ContractorJob = Pick<Row<"maintenance">, "id" | "done_on" | "work" | "cost_cents" | "currency" | "property_id"> & {
   property: { street: string } | null;
-  document: Tables<"document">[];
+  document: Row<"document">[];
 };
 
 export const listContractors = cache(async (): Promise<Contractor[]> => {

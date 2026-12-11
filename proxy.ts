@@ -7,20 +7,18 @@ import { isSetUp } from "@/lib/data/setup";
 const PUBLIC_PATHS = ["/login"];
 
 // The Content Security Policy, with a fresh nonce per request: only scripts that carry it run (Next.js adds it to its
-// own scripts; 'strict-dynamic' lets those load the rest). The browser talks to this site only, and to Supabase while
-// the screens that still use it are moved (uploads, the document viewer, the backup, property photos; its address is
-// left out when it isn't set). Styles stay 'unsafe-inline': a nonce there would block Next's own style tags.
+// own scripts; 'strict-dynamic' lets those load the rest). The browser talks to this site only. Styles stay
+// 'unsafe-inline': a nonce there would block Next's own style tags.
 function contentSecurityPolicy(nonce: string) {
   const dev = process.env.NODE_ENV === "development"; // React uses eval for debugging in development only
-  const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL ? ` ${new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).origin}` : "";
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' blob: data:${supabase}`, // property photos come from a signed storage link
+    "img-src 'self' blob: data:",
     "font-src 'self'",
-    `connect-src 'self'${supabase}`,
-    `frame-src 'self'${supabase}`,
+    "connect-src 'self'",
+    "frame-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

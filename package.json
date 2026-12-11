@@ -21,8 +21,6 @@
     "db:types": "node --env-file-if-exists=.env.local scripts/db-types.mjs"
   },
   "dependencies": {
-    "@supabase/ssr": "^0.12.7",
-    "@supabase/supabase-js": "^2.118.0",
     "better-auth": "^1.7.29",
     "fflate": "^0.8.3",
     "kysely": "^0.29.9",
@@ -40,7 +38,6 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.5",
     "postcss": "^8.5.34",
-    "supabase": "^2.121.0",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

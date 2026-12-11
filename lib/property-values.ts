@@ -4,10 +4,10 @@ import { countryOf } from "./countries.ts";
 import { formatAmountInput, formatNumber, type Locale } from "./i18n/locale.ts";
 import { streetTags } from "./land-register.ts";
 import { photoPlace } from "./photo.ts";
-import type { Tables } from "./supabase/database.types.ts";
+import type { Row } from "./data/rows.ts";
 import { PAYMENTS, type Payment, type PropertyField } from "./validate.ts";
 
-export type Property = Tables<"property">;
+export type Property = Row<"property">;
 
 // How an owned property was paid; one saved without it is a loan when it has loan data (an older backup), else not given.
 export const paymentOf = (property: Property): Payment | null =>
