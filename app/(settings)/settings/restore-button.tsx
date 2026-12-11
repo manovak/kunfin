@@ -1,6 +1,5 @@
 "use client";
 
-import { createClient } from "@supabase/supabase-js";
 import { strFromU8, unzip, type Unzipped } from "fflate";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -8,9 +7,8 @@ import { useAppSettings } from "@/components/app-settings";
 import type { Messages } from "@/lib/i18n/en";
 import { formatDate } from "@/lib/i18n/locale";
 import { backupFiles, parseBackupData, type BackupData } from "@/lib/restore";
-import { supabaseEnv } from "@/lib/supabase/env";
 import { buttonClass, choiceClass, errorTextClass, secondaryButtonClass } from "@/lib/ui";
-import { prepareRestoreFiles, restoreBackup } from "./restore-actions";
+import { restoreBackup } from "./restore-actions";
 
 type T = Messages["settings"]["backup"]["restore"];
 type Picked = { data: BackupData; text: string; zip: Unzipped; people: { id: string; name: string; admin: boolean }[] };
@@ -19,12 +17,12 @@ type Picked = { data: BackupData; text: string; zip: Unzipped; people: { id: str
 // shortcut: a bigger one is refused with a message pointing to README.txt; raise serverActions.bodySizeLimit if a real one ever is.
 const MAX_DATA = 900_000;
 const TYPES: Record<string, string> = { pdf: "application/pdf", jpg: "image/jpeg", png: "image/png" };
-const BATCH = 50; // upload addresses asked for at a time (prepareRestoreFiles takes no more)
 
 // Restore from a backup, on a new, empty copy: pick the ZIP (opened here in the browser), say which person in it you
-// are, then every file goes straight to storage (as uploads do) and all the data goes in in one step. A failed try
-// leaves the data as it was, so it can simply be tried again.
-export function RestoreButton({ t }: { t: T }) {
+// are, then all the data goes in in one step (a failed try changes nothing), and then every file is sent as uploads are
+// (app/(app)/files/route.ts). A file that didn't go in is sent again by pressing the button again; one already there is
+// fine. next: where to go once everything is in (the setup wizard's last step); else the page shows what was restored.
+export function RestoreButton({ t, next }: { t: T; next?: string }) {
   const { locale } = useAppSettings();
   const router = useRouter();
   const [picked, setPicked] = useState<Picked | null>(null);
@@ -33,6 +31,7 @@ export function RestoreButton({ t }: { t: T }) {
   const [error, setError] = useState<string | null>(null);
   const [detail, setDetail] = useState<string | null>(null); // what refused it (the database, storage), small under the error
   const [done, setDone] = useState<{ others: string[]; missing: number } | null>(null);
+  const [restored, setRestored] = useState(false); // the data is in; only files are left
   const [pending, startTransition] = useTransition();
 
   const open = (file: File) =>
@@ -62,27 +61,25 @@ export function RestoreButton({ t }: { t: T }) {
       };
       if (backup.text.length > MAX_DATA) return setError(t.tooBig);
       try {
+        if (!restored) {
+          setStatus(t.data);
+          const result = await restoreBackup(backup.text, me);
+          if (!result.ok) {
+            setDetail(result.detail ?? null);
+            return setError(t[result.error]);
+          }
+          setRestored(true);
+        }
         const named = backupFiles(backup.data.tables);
         const paths = named.filter((path) => backup.zip[`documents/${path}`]);
-        const { url, key } = supabaseEnv();
-        const storage = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } }).storage;
-        for (let start = 0; start < paths.length; start += BATCH) {
-          const prepared = await prepareRestoreFiles(paths.slice(start, start + BATCH));
-          if (!prepared.ok) return fail("detail" in prepared ? prepared.detail : null);
-          for (const [i, { path, token }] of prepared.tickets.entries()) {
-            setStatus(t.files.replace("{n}", String(start + i + 1)).replace("{total}", String(paths.length)));
-            if (!token) continue; // already there from an earlier try
-            const file = new Blob([backup.zip[`documents/${path}`].slice()], { type: TYPES[path.split(".").pop() ?? ""] });
-            const sent = await storage.from("documents").uploadToSignedUrl(path, token, file, { contentType: file.type });
-            if (sent.error && !/exist|duplicate/i.test(sent.error.message)) return fail(`${path}: ${sent.error.message}`);
-          }
+        for (const [i, path] of paths.entries()) {
+          setStatus(t.files.replace("{n}", String(i + 1)).replace("{total}", String(paths.length)));
+          const file = new Blob([backup.zip[`documents/${path}`].slice()], { type: TYPES[path.split(".").pop() ?? ""] });
+          const sent = await fetch(`/files?path=${encodeURIComponent(path)}`, { method: "PUT", body: file, headers: { "Content-Type": file.type } });
+          const why = sent.ok ? "" : await sent.text();
+          if (!sent.ok && why !== "exists") return fail(`${path}: ${why || sent.status}`); // exists: in from an earlier try
         }
-        setStatus(t.data);
-        const result = await restoreBackup(backup.text, me);
-        if (!result.ok) {
-          setDetail(result.detail ?? null);
-          return setError(t[result.error]);
-        }
+        if (next) return router.push(next);
         setDone({ others: backup.people.filter((p) => p.id !== me).map((p) => p.name), missing: named.length - paths.length });
         router.refresh();
       } catch (thrown) {

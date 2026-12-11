@@ -153,3 +153,9 @@ export async function storageUsage(actor: Actor): Promise<{ data_bytes: number; 
   ]);
   return { data_bytes: Number(tables.bytes), file_bytes: Number(files.bytes), files: Number(files.files) };
 }
+
+// Any stored file by its path, for an administrator (the backup takes every file).
+export async function fileForBackup(actor: Actor, path: string): Promise<StoredFile | null> {
+  await requireAdmin(actor);
+  return (await fileAt(path)) ?? null;
+}

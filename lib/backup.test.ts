@@ -16,7 +16,7 @@ test("the backup holds the property uses, restored right after their properties"
   assert.ok(BACKUP_TABLES.indexOf("rent_payment") > BACKUP_TABLES.indexOf("home_lease") && BACKUP_TABLES.indexOf("rent_payment") > BACKUP_TABLES.indexOf("lease"));
 });
 
-test("sqlLiteral quotes text (doubling quotes) and leaves null, numbers and booleans as they are", () => {
+test("sqlLiteral quotes text (doubling quotes and backslashes), writes times as MySQL does, and leaves null, numbers and booleans as they are", () => {
   assert.equal(sqlLiteral(null), "null");
   assert.equal(sqlLiteral(undefined), "null");
   assert.equal(sqlLiteral(65000), "65000");
@@ -24,9 +24,13 @@ test("sqlLiteral quotes text (doubling quotes) and leaves null, numbers and bool
   assert.equal(sqlLiteral("Ulica Primjera 12"), "'Ulica Primjera 12'");
   assert.equal(sqlLiteral("O'Brien'); drop table property; --"), "'O''Brien''); drop table property; --'");
   assert.equal(sqlLiteral({ name: "Primjer d.o.o." }), `'{"name":"Primjer d.o.o."}'`);
+  assert.equal(sqlLiteral(String.raw`C:\note\'; drop table property; --`), String.raw`'C:\\note\\''; drop table property; --'`);
+  assert.equal(sqlLiteral("2026-10-21T12:00:00.000Z"), "'2026-10-21 12:00:00.000'");
+  assert.equal(sqlLiteral("2026-10-21T12:00:00.123456+00:00"), "'2026-10-21 12:00:00.123'", "a Supabase backup's time");
+  assert.equal(sqlLiteral("2026-10-21"), "'2026-10-21'");
 });
 
-test("backupSql inserts in restore order, inside one transaction with triggers off", () => {
+test("backupSql inserts in restore order, inside one transaction with foreign key checks off", () => {
   const sql = backupSql(
     {
       lease: [{ id: "l1", property_id: "p1", end_date: null }],
@@ -34,11 +38,12 @@ test("backupSql inserts in restore order, inside one transaction with triggers o
     },
     "2026-10-21T12:00:00.000Z",
   ).split("\n");
-  assert.deepEqual(sql.slice(1, 6), [
-    "begin;",
-    "set local session_replication_role = replica;",
-    "insert into public.property (id, street) values ('p1', 'Ilica 1');",
-    "insert into public.lease (id, property_id, end_date) values ('l1', 'p1', null);",
+  assert.deepEqual(sql.slice(1, 7), [
+    "set foreign_key_checks = 0;",
+    "start transaction;",
+    "insert into property (`id`, `street`) values ('p1', 'Ilica 1');",
+    "insert into lease (`id`, `property_id`, `end_date`) values ('l1', 'p1', null);",
     "commit;",
+    "set foreign_key_checks = 1;",
   ]);
 });
