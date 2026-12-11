@@ -2,20 +2,19 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
+import { firstAppSection } from "@/app/(settings)/settings/menu";
 import { AboutLine } from "@/components/about-line";
-import { HelpLink } from "@/components/help-link";
-import { CompanyRail } from "@/components/company-rail";
-import { colorOf, CompanyTile } from "@/components/company-tile";
-import { HelpIcon, HomeIcon, SettingsIcon, WrenchIcon } from "@/components/icons";
-import { APP_NAME } from "@/lib/about";
-import { requireMember } from "@/lib/auth";
+import { CompanySwitch } from "@/components/company-switch";
+import { HomeIcon, UsersIcon, WrenchIcon } from "@/components/icons";
+import { YouMenu } from "@/components/you-menu";
+import { getReach, requireMember } from "@/lib/auth";
 import { appTitle } from "@/lib/page-title";
 import { messages } from "@/lib/i18n";
 import { StatusDot, StatusLegend } from "@/components/status-dot";
 import { todayIso } from "@/lib/i18n/locale";
 import { listRentedPropertyIds } from "@/lib/leases";
 import { sidebarStatus, propertyUseOn } from "@/lib/uses";
-import { companyPath, getOrganization, listOrganizations, logoSrc, requestPath } from "@/lib/organization";
+import { companyPath, getOrganization, requestPath } from "@/lib/organization";
 import { FOLDED_COUNTRIES_COOKIE, groupByCountry } from "@/lib/countries";
 import { withExtraName } from "@/lib/extras";
 import { listProperties, listPropertyUses, type Property } from "@/lib/properties";
@@ -42,12 +41,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   if (organization.missing) notFound();
   if (!organization.named && organization.slug) redirect(companyPath(organization, await requestPath()));
   const base = companyPath(organization);
-  const [allProperties, rented, uses, companies] = await Promise.all([listProperties(), listRentedPropertyIds(), listPropertyUses(), listOrganizations()]);
+  const [allProperties, rented, uses, reach] = await Promise.all([listProperties(), listRentedPropertyIds(), listPropertyUses(), getReach()]);
   const today = todayIso();
   const properties = allProperties.filter((p) => !p.archived_at);
   const groups = groupByCountry(properties, member.locale);
   const folded = (await cookies()).get(FOLDED_COUNTRIES_COOKIE)?.value.split(".") ?? [];
-  const logo = logoSrc(organization);
   const propertyLink = (p: Property) => {
     const href = `/properties/${p.id}`;
     const status = sidebarStatus(propertyUseOn(uses.get(p.id) ?? [], today), rented.has(p.id));
@@ -79,23 +77,28 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       <a href="#main" className={skipLinkClass}>
         {t.common.skipToContent}
       </a>
-      {/* Your companies, when you are in more than one: left of the sidebar, a click opens one. */}
-      <CompanyRail t={t} member={member} />
       {/* min-w-0: a long street name truncates instead of widening the sidebar over the page. Sticky and as tall as
-          the window: it stays in place while the page scrolls, with Settings and Help & feedback at the bottom. */}
-      <nav aria-label={t.nav.main} className="hidden w-60 min-w-0 shrink-0 flex-col gap-7 py-6 pl-4 md:sticky md:flex md:below-bar">
-        {/* The company's logo and name (Settings → Companies → Edit); its initials on its colour until it has a logo. */}
-        <div className="flex items-center gap-2.5 px-3">
-          <CompanyTile name={organization.name || APP_NAME} logo={logo} color={colorOf(companies, organization.id)} className="size-9 rounded-xl text-xs" />
-          <span className="min-w-0 truncate text-lg leading-tight font-semibold">{organization.name}</span>
-        </div>
-        {/* Dashboard, and under it Search (app-search.tsx), which opens the search window: a row like the others. */}
-        <div className="flex flex-col gap-1">
-          <NavLink href={base} exact className={sideLinkClass} activeClassName={sideActiveClass} inactiveClassName={sideIdleClass}>
-            <HomeIcon />
-            {t.common.home}
-          </NavLink>
-          <SearchOpener t={t.search} kind="row" />
+          the window: it stays in place while the page scrolls, with your name's card at the bottom. */}
+      <nav aria-label={t.nav.main} className="hidden w-60 min-w-0 shrink-0 flex-col gap-6 py-6 pl-4 md:sticky md:flex md:below-bar">
+        {/* The company you are in (Settings → Companies → Edit), opening the list of your companies. */}
+        <CompanySwitch t={t} locale={member.locale} />
+        {/* Search (app-search.tsx) as a field that opens the search window, then the pages of the company. */}
+        <div className="flex flex-col gap-3">
+          <SearchOpener t={t.search} />
+          <div className="flex flex-col gap-1">
+            <NavLink href={base} exact className={sideLinkClass} activeClassName={sideActiveClass} inactiveClassName={sideIdleClass}>
+              <HomeIcon />
+              {t.common.home}
+            </NavLink>
+            <NavLink href={`${base}/tenants`} className={sideLinkClass} activeClassName={sideActiveClass} inactiveClassName={sideIdleClass}>
+              <UsersIcon />
+              {t.nav.tenants}
+            </NavLink>
+            <NavLink href={`${base}/contractors`} className={sideLinkClass} activeClassName={sideActiveClass} inactiveClassName={sideIdleClass}>
+              <WrenchIcon />
+              {t.nav.contractors}
+            </NavLink>
+          </div>
         </div>
         {/* More properties than fit the window scroll here, inside the menu; -mx-2/px-2 and -mb-2/pb-2 keep room in
             the scroll area for the current one's shadow. */}
@@ -109,24 +112,12 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             properties.map((p) => propertyLink(p).row)
           )}
         </div>
-        {/* One group at the bottom: what the dots mean, Settings (your account is there, so no user row), Help &
-            feedback and the version line. Every icon sits in the same 20 px column (sideLinkClass's px-3.5), the about
-            line's symbol and the legend's dots included. */}
-        <div className="mt-auto flex flex-col gap-1">
-          {properties.length > 0 && <StatusLegend t={t.nav.legend} className="px-3.5 pb-2" />}
-          <NavLink href={`${base}/contractors`} className={sideLinkClass} activeClassName={sideActiveClass} inactiveClassName={sideIdleClass}>
-            <WrenchIcon />
-            {t.nav.contractors}
-          </NavLink>
-          <NavLink href={`${base}/settings/account`} className={sideLinkClass} activeClassName={sideActiveClass} inactiveClassName={sideIdleClass}>
-            <SettingsIcon />
-            {t.common.settings}
-          </NavLink>
-          {/* Help has its own menu in this place (app/(help)), so this is never the current page. */}
-          <HelpLink href={`${base}/help`} className={`${sideLinkClass} ${sideIdleClass}`}>
-            <HelpIcon />
-            {t.common.help}
-          </HelpLink>
+        {/* One group at the bottom: what the dots mean, your name's card (My account, Settings, Help & feedback, Sign
+            out) and the version line. The legend's dots and the version line's symbol sit in the 20 px icon column
+            (sideLinkClass's px-3.5). */}
+        <div className="mt-auto flex flex-col gap-3">
+          {properties.length > 0 && <StatusLegend t={t.nav.legend} className="px-3.5" />}
+          <YouMenu t={t} member={member} base={base} settingsHref={`/settings/${firstAppSection(reach, member.isAdmin)}`} />
           <AboutLine t={t.common} className="px-3.5" />
         </div>
       </nav>
@@ -135,7 +126,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         <div className="mx-auto max-w-page">{children}</div>
       </main>
 
-      <TabBar t={t} base={base} />
+      <TabBar t={t} base={base} member={member} />
       <AppSearch t={t.search} />
     </div>
   );

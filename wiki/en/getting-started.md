@@ -36,10 +36,10 @@ Leaving for good? You can delete your own account.
 
 ## Search for anything {#search}
 
-Find a property, a tab, a contractor, a setting or a how-to by typing.
+Find a property, a tab, a tenant, a contractor, a setting or a how-to by typing.
 
 1. Press **Search** in the menu (on a phone: the search field on the Dashboard), or press **/** or **Ctrl+K**.
-2. Type a few letters: a street, "insurance", a contractor's name or a question.
+2. Type a few letters: a street, "insurance", a tenant's or contractor's name, or a question.
 3. Pick a result with the arrow keys and **Enter**, or click it. **Esc** closes the window.
 
 ## Find your way around the Dashboard {#dashboard}
@@ -90,7 +90,7 @@ kunfin aims for WCAG 2.2 level AA, the standard the EU uses. Last checked on 5.1
 
 Everything works on a phone too, with a bar at the bottom instead of the menu.
 
-1. Use the bottom bar for the Dashboard, Properties, Contractors and Settings.
+1. Use the bottom bar for the Dashboard, Properties, Tenants and Contractors; **You** opens your menu.
 2. On a property, its tabs are in rows, one per group (Owner, Tenant, Guests).
-3. Help & feedback is at the bottom of **Settings**.
+3. **You** has My account, Settings, Help & feedback and Sign out.
 4. In your browser's menu, choose **Add to Home Screen**: kunfin then opens like an app, with its own icon.

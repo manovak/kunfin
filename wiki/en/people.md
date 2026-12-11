@@ -33,10 +33,11 @@ Each person has a role in each company.
 
 ## Switch between companies {#switch-company}
 
-With more than one company, their logos sit in a strip left of the menu.
+With more than one company, the one you are in is at the top of the menu.
 
-1. Click a company's logo to open it. Ctrl+click opens it in a new tab.
-2. A red number on a logo is how many things there are late or due within 7 days.
+1. Click it to see your companies, each with its number of properties, and click one to open it. Ctrl+click opens it in a new tab. On a phone, tap the company at the top of the Dashboard.
+2. A red number beside a company is how many things there are late or due within 7 days. A red dot on the company at the top means another company has some.
+3. Owners find **Manage companies** at the end of the list.
 
 > Everything you see belongs to the company you are in; kunfin opens the one you used last.
 

@@ -12,17 +12,26 @@ import { listExtras, listProperties, listPropertyUses } from "@/lib/properties";
 import { longTermAhead, propertyUseOn, shortTermAhead, tabsFor } from "@/lib/uses";
 import { isMainType } from "@/lib/wizard";
 import { toCard } from "./contractors/contractor-view";
+import { tenantCards } from "./tenants/tenant-view";
 
 // What the app's search finds (app-search.tsx; fetched each time its window opens), in your language, for the company
 // you are in: its properties (not archived; each opens on Overview), their other tabs as the tab row shows them ("Bills ·
-// Ilica 5") and their extras (on Extras); the contractors (not archived); the Settings tabs you see; the how-tos.
+// Ilica 5") and their extras (on Extras); the tenants of leases running today (on Lease & rent, their street beside
+// them); the contractors (not archived); the Settings tabs you see; the how-tos.
 export async function searchIndex(): Promise<SearchItem[]> {
   const member = await requireMember();
   const t = messages(member.locale);
   const organization = await getOrganization();
   const base = companyPath(organization);
   const today = todayIso();
-  const [all, extras, uses, contractors, reach] = await Promise.all([listProperties(), listExtras(organization.id), listPropertyUses(), listContractors(), getReach()]);
+  const [all, extras, uses, contractors, reach, tenants] = await Promise.all([
+    listProperties(),
+    listExtras(organization.id),
+    listPropertyUses(),
+    listContractors(),
+    getReach(),
+    tenantCards(member.locale, t.tenants),
+  ]);
   const properties = all.filter((p) => !p.archived_at);
 
   const places = properties.flatMap((p): SearchItem[] => {
@@ -40,6 +49,8 @@ export async function searchIndex(): Promise<SearchItem[]> {
     ];
   });
 
+  const living = tenants.map((c): SearchItem => ({ group: "tenants", title: c.name, detail: c.street, href: c.href, find: c.find }));
+
   const people = contractors
     .filter((c) => c.archived_at === null)
     .map((c): SearchItem => {
@@ -55,5 +66,5 @@ export async function searchIndex(): Promise<SearchItem[]> {
     (entry): SearchItem => ({ group: "help", title: entry.title, detail: entry.topicTitle, href: `${base}/help/${entry.topic}/${entry.id}`, find: entry.summary }),
   );
 
-  return [...places, ...people, ...settings, ...howTos];
+  return [...places, ...living, ...people, ...settings, ...howTos];
 }

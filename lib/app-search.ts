@@ -1,9 +1,9 @@
 // The app's search (app/(app)/app-search.tsx), apart from its server action so the browser can run it.
 // app/(app)/search-actions.ts searchIndex makes the items.
 
-export const SEARCH_GROUPS = ["places", "contractors", "settings", "help"] as const;
+export const SEARCH_GROUPS = ["places", "tenants", "contractors", "settings", "help"] as const;
 export type SearchGroup = (typeof SEARCH_GROUPS)[number];
-// One thing to find: its title, a muted detail on the right (the town, the trade, the how-to's topic), where it opens,
+// One thing to find: its title, a muted detail on the right (the town, the street, the trade, the how-to's topic), where it opens,
 // and more words it is found by (a street's postal code, a contractor's contacts, a how-to's summary).
 export type SearchItem = { group: SearchGroup; title: string; detail: string; href: string; find: string };
 

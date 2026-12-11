@@ -33,10 +33,11 @@ Svaka osoba ima ulogu u svakoj tvrtki.
 
 ## Prebacivanje između tvrtki {#switch-company}
 
-S više tvrtki njihovi su logotipi u traci lijevo od izbornika.
+S više tvrtki ona u kojoj si nalazi se na vrhu izbornika.
 
-1. Klikni logotip tvrtke da je otvoriš. Ctrl+klik otvara je u novoj kartici.
-2. Crveni broj na logotipu je koliko toga kasni ili dospijeva unutar 7 dana.
+1. Klikni je da vidiš svoje tvrtke, svaku s brojem nekretnina, pa klikni jednu da je otvoriš. Ctrl+klik otvara je u novoj kartici. Na mobitelu dodirni tvrtku na vrhu nadzorne ploče.
+2. Crveni broj uz tvrtku je koliko toga kasni ili dospijeva unutar 7 dana. Crvena točka na tvrtki na vrhu znači da toga ima u drugoj tvrtki.
+3. Vlasnici na kraju popisa imaju **Upravljaj tvrtkama**.
 
 > Sve što vidiš pripada tvrtki u kojoj si; kunfin otvara onu koju si zadnju koristio.
 

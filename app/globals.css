@@ -303,6 +303,66 @@ html[data-demo] {
   }
 }
 
+/* The sidebar's menus (components/company-switch.tsx, components/you-menu.tsx), popovers as wide as the card that opens
+   them: the companies under the company card (above it where the window has no room below), your menu above your name's
+   card. On a phone the company list hangs under its pill, and your menu is a sheet from the bottom (you-sheet). Without
+   anchor positioning the browser centres them. */
+@utility company-switch-anchor {
+  anchor-name: --company-switch;
+}
+
+@utility company-switch {
+  width: 15rem;
+  @supports (anchor-name: --company-switch) {
+    position-anchor: --company-switch;
+    inset: auto;
+    top: anchor(bottom);
+    left: anchor(left);
+    width: anchor-size(width);
+    margin: 0.375rem 0;
+    position-try-fallbacks: flip-block;
+  }
+}
+
+@utility company-phone-anchor {
+  anchor-name: --company-phone;
+}
+
+@utility company-phone {
+  width: min(18rem, calc(100vw - 2rem));
+  @supports (anchor-name: --company-phone) {
+    position-anchor: --company-phone;
+    inset: auto;
+    top: anchor(bottom);
+    left: anchor(left);
+    margin: 0.375rem 0;
+  }
+}
+
+@utility you-menu-anchor {
+  anchor-name: --you-menu;
+}
+
+@utility you-menu {
+  width: 15rem;
+  @supports (anchor-name: --you-menu) {
+    position-anchor: --you-menu;
+    inset: auto;
+    bottom: anchor(top);
+    left: anchor(left);
+    width: anchor-size(width);
+    margin: 0.375rem 0;
+  }
+}
+
+@utility you-sheet {
+  inset: auto 0 0 0;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
 /* The Dashboard calendar's day popup (components/home-calendar.tsx): a sheet from the bottom on a phone; from sm a
    popover next to the picked day (day-anchor, set on that day while it is picked), under it and reaching right, or
    above it and reaching left where the window has no room. Without anchor positioning the browser centres it. */

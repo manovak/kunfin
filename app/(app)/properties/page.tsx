@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { PlusIcon } from "@/components/icons";
 import { PropertyTypeIcon } from "@/components/property-type-icon";
-import { CompanyRail } from "@/components/company-rail";
+import { CompanySwitch } from "@/components/company-switch";
 import { StatusDot, StatusLegend } from "@/components/status-dot";
 import { requireMember } from "@/lib/auth";
 import { EXTRA_WORDS, messages } from "@/lib/i18n";
@@ -62,7 +62,9 @@ export default async function PropertiesPage({ searchParams }: PageProps<"/prope
   const archived = all.filter((p) => p.archived_at);
   return (
     <div className="flex flex-col gap-4">
-      <CompanyRail t={t} member={member} phone />
+      <div className="md:hidden">
+        <CompanySwitch t={t} locale={member.locale} phone />
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className={pageTitleClass}>{t.nav.properties}</h1>
         {canOwn(member) && (

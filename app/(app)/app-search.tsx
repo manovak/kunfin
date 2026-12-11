@@ -8,28 +8,16 @@ import { SearchField } from "@/components/search-field";
 import { searchApp, type SearchItem } from "@/lib/app-search";
 import { fold } from "@/lib/companies";
 import type { Messages } from "@/lib/i18n/en";
-import { capsLabelClass, keyHintClass, menuItemClass, optionActiveClass, searchFieldClass, searchIconClass, searchInputClass, searchWindowClass, sideIdleClass, sideLinkClass } from "@/lib/ui";
+import { capsLabelClass, menuItemClass, optionActiveClass, searchFieldClass, searchIconClass, searchInputClass, searchKeyClass, searchWindowClass } from "@/lib/ui";
 import { searchIndex } from "./search-actions";
 
 // What opens the window: SearchOpener sends it, AppSearch listens.
 const OPEN = "app-search:open";
 const open = () => window.dispatchEvent(new Event(OPEN));
 
-// A way to open the app's search (docs/ui.md, Search): "row", the sidebar's row under Dashboard, as the other rows (the
-// same pill, grey, never current) with the "/" key on its right; "field", a phone's on the Dashboard, a button that looks
-// like a search field.
-export function SearchOpener({ t, kind }: { t: Messages["search"]; kind: "row" | "field" }) {
-  if (kind === "row") {
-    return (
-      <button type="button" onClick={open} className={`${sideLinkClass} ${sideIdleClass} w-full cursor-pointer text-left`}>
-        <SearchIcon />
-        <span className="flex-1">{t.open}</span>
-        <kbd className={keyHintClass} aria-hidden="true">
-          /
-        </kbd>
-      </button>
-    );
-  }
+// A way to open the app's search (docs/ui.md, Search): a button that looks like a search field, at the top of the
+// sidebar under the company and at the top of a phone's Dashboard; on a computer with the "/" key on its right.
+export function SearchOpener({ t }: { t: Messages["search"] }) {
   return (
     <div className={searchFieldClass}>
       <span className={searchIconClass}>
@@ -38,6 +26,9 @@ export function SearchOpener({ t, kind }: { t: Messages["search"]; kind: "row" |
       <button type="button" onClick={open} aria-label={t.label} className={`${searchInputClass} cursor-pointer text-left text-muted`}>
         {t.open}
       </button>
+      <kbd className={searchKeyClass} aria-hidden="true">
+        /
+      </kbd>
     </div>
   );
 }

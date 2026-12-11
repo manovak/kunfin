@@ -53,6 +53,11 @@ const shows = (need: "owner" | "editor" | "admin" | undefined, reach: Reach, adm
   !need || (need === "admin" ? admin : need === "owner" ? reach.owns : reach.edits);
 
 // The tabs this person sees, in the menu's order (the app's search: app/(app)/search-actions.ts).
+// Where the menu's Settings opens on a computer (components/you-menu.tsx): the first APP tab this person sees, as
+// My account has its own line there (About for someone who owns and edits nothing: it is everyone's).
+export const firstAppSection = (reach: Reach, admin: boolean): Section =>
+  GROUPS[1].sections.find((s) => shows(s.need, reach, admin))?.key ?? "about";
+
 export const settingsSections = (reach: Reach, admin: boolean): Section[] =>
   GROUPS.flatMap(({ sections }) => sections.filter((s) => shows(s.need, reach, admin)).map((s) => s.key));
 
