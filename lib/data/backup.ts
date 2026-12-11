@@ -3,7 +3,7 @@ import { sql, type Kysely, type Transaction } from "kysely";
 import { db } from "../db/client.ts";
 import type { DB } from "../db/types.ts";
 import { BACKUP_TABLES, type BackupTable } from "../backup.ts";
-import { Refused, requireAdmin, type Actor } from "./access.ts";
+import { Refused, refuseInDemo, requireAdmin, type Actor } from "./access.ts";
 import { asRow } from "./rows.ts";
 
 // Backup and restore (Settings → Backup & Export, and the setup wizard's "Yes, restore a backup"): administrators only.
@@ -84,7 +84,29 @@ function inOrder(table: BackupTable, rows: Row[]): Row[] {
   return rows;
 }
 
-export type RestoreProfile = { display_name?: unknown; locale?: unknown; theme?: unknown; display_currency?: unknown };
+// Rows of the backup tables into this database (a restore, the demo's data), in BACKUP_TABLES order and inOrder within a
+// table, so the foreign keys accept them. A column this database doesn't have is left out; one a row lacks takes its
+// default. An error names the table and row.
+export async function insertTables(tx: Transaction<DB>, tables: Partial<Record<BackupTable, Row[]>>, columns?: Map<string, Column[]>): Promise<void> {
+  const known = columns ?? (await columnsOf(tx));
+  for (const table of BACKUP_TABLES) {
+    const own = known.get(table) ?? [];
+    for (const [i, row] of inOrder(table, tables[table] ?? []).entries()) {
+      const values = Object.fromEntries(own.filter((c) => c.name in row).map((c) => [c.name, valueFor(c, row[c.name])]));
+      try {
+        await tx
+          .insertInto(table as "organization")
+          .values(values as never)
+          .execute();
+      } catch (error) {
+        // Which table and row refused, so the restore's message says where to look.
+        throw new Error(`${table}, row ${i + 1}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+      }
+    }
+  }
+}
+
+export type RestoreProfile ={ display_name?: unknown; locale?: unknown; theme?: unknown; display_currency?: unknown };
 
 // Restore a backup's rows (members left out: logins are not in a backup; lib/restore.ts pointPeopleAt credits their
 // rows to the administrator restoring it) into this copy, which must still be empty ("notEmpty"). The companies it
@@ -92,6 +114,7 @@ export type RestoreProfile = { display_name?: unknown; locale?: unknown; theme?:
 // restoring administrator's name, language, look and currency, from their row in the backup. A column this database
 // doesn't have is left out; one the backup lacks takes its default.
 export async function restoreRows(actor: Actor, tables: Partial<Record<BackupTable, Row[]>>, profile: RestoreProfile): Promise<void> {
+  refuseInDemo();
   await requireAdmin(actor);
   await db()
     .transaction()
@@ -107,24 +130,9 @@ export async function restoreRows(actor: Actor, tables: Partial<Record<BackupTab
           await tx.deleteFrom("organization").where("id", "in", old).execute();
         }
       }
-      for (const table of BACKUP_TABLES) {
-        if (table === "member") continue;
-        const own = columns.get(table) ?? [];
-        let rows = inOrder(table, tables[table] ?? []);
-        if (table === "organization") rows = rows.slice(0, 5);
-        for (const [i, row] of rows.entries()) {
-          const values = Object.fromEntries(own.filter((c) => c.name in row).map((c) => [c.name, valueFor(c, row[c.name])]));
-          try {
-            await tx
-              .insertInto(table as "organization")
-              .values(values as never)
-              .execute();
-          } catch (error) {
-            // Which table and row refused, so the restore's message says where to look.
-            throw new Error(`${table}, row ${i + 1}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
-          }
-        }
-      }
+      const rows = { ...tables, organization: tables.organization?.slice(0, 5) };
+      delete rows.member; // logins are not in a backup: the copy keeps its own members
+      await insertTables(tx, rows, columns);
       const text = (value: unknown) => (typeof value === "string" && value.length > 0 ? value : undefined);
       const me = {
         display_name: text(profile.display_name),

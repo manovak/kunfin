@@ -1,9 +1,10 @@
 import { ClearQuery } from "@/components/clear-query";
 import { colorOf } from "@/components/company-tile";
-import { DialogButton, DialogDone } from "@/components/dialog";
+import { DialogButton, DialogDone, LockedButton } from "@/components/dialog";
 import { ConfirmButton } from "@/components/form-parts";
-import { CheckIcon } from "@/components/icons";
+import { CheckIcon, PlusIcon } from "@/components/icons";
 import { requireOwnerOf } from "@/lib/auth";
+import { isDemo } from "@/lib/demo";
 import { messages } from "@/lib/i18n";
 import { formatDate, todayIso } from "@/lib/i18n/locale";
 import { daysLeft } from "@/lib/invites";
@@ -13,8 +14,10 @@ import { directory as listDirectory, openInvites as listOpenInvites, rolesInOwne
 import type { Json } from "@/lib/db/types";
 import { listOrganizations, logoSrc, shownName } from "@/lib/organization";
 import {
+  buttonClass,
   cardClass,
   errorTextClass,
+  noteClass,
   sectionTitleClass,
   settingLabelAboveClass,
   settingRowClass,
@@ -59,6 +62,7 @@ function inviteRoles(roles: Json): { organization_id: string; role: Role }[] {
 // person makes or unmakes an administrator, or removes them from kunfin.
 export default async function MembersPage({ searchParams }: PageProps<"/settings/members">) {
   const member = await requireOwnerOf();
+  const demo = isDemo(); // people stay as the demo made them (lib/data refuses these too)
   const { settings: t, common } = messages(member.locale);
   const m = t.members;
   const { error: failed, at } = await searchParams;
@@ -97,6 +101,9 @@ export default async function MembersPage({ searchParams }: PageProps<"/settings
   // first) and Done; nothing to save.
   const more = (p: { user_id: string; display_name: string; email: string; is_admin: boolean }) =>
     member.isAdmin && p.user_id !== member.id ? (
+      demo ? (
+        <LockedButton label={common.edit} className={smallButtonClass} />
+      ) : (
       <DialogButton
         label={common.edit}
         ariaLabel={m.editPerson.replace("{name}", nameOf(p))}
@@ -146,6 +153,7 @@ export default async function MembersPage({ searchParams }: PageProps<"/settings
         </div>
         <DialogDone done={m.done} />
       </DialogButton>
+      )
     ) : null;
 
   // A refused change (administrator, Remove user): its reason in that person's line, or at the top when it names none.
@@ -216,6 +224,7 @@ export default async function MembersPage({ searchParams }: PageProps<"/settings
       <SettingsTitle t={t} section="members" />
       {/* One column, wider than My account's so the grid fits four companies before it scrolls. */}
       <div className="flex max-w-6xl flex-col gap-5">
+        {demo && <p className={noteClass}>{common.demo.people}</p>}
         {outcome && <ClearQuery />}
         {outcome && !failedAt && (
           <p role="alert" className={errorTextClass}>
@@ -256,6 +265,7 @@ export default async function MembersPage({ searchParams }: PageProps<"/settings
             companies={companies}
             people={people}
             roles={roles}
+            locked={demo}
             header={
               <span className="flex flex-col">
                 <h2 id="access" className={sectionTitleClass}>
@@ -264,7 +274,21 @@ export default async function MembersPage({ searchParams }: PageProps<"/settings
                 {rolesWindow}
               </span>
             }
-            action={<InviteDialog t={t} common={common} companies={companies} canInviteAdmin={member.isAdmin} />}
+            action={
+              demo ? (
+                <LockedButton
+                  label={
+                    <>
+                      <PlusIcon />
+                      {m.invite}
+                    </>
+                  }
+                  className={`${buttonClass} inline-flex items-center gap-2`}
+                />
+              ) : (
+                <InviteDialog t={t} common={common} companies={companies} canInviteAdmin={member.isAdmin} />
+              )
+            }
           />
           <p className="text-sm text-muted">{m.rule}</p>
         </section>

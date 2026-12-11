@@ -223,6 +223,20 @@ export function DialogButton({ label, ariaLabel, buttonClassName, title, subtitl
 // keyed with this, it mounts again with what was picked.
 const rounds = new WeakMap<object, number>();
 let lastRound = 0;
+// In the demo (DEMO_MODE=1), the button of something the demo switches off (account changes, people, files): greyed
+// out, "Not in the demo" as its tooltip and for screen readers, and it opens nothing (lib/data refuses it as well).
+export function LockedButton({ label, className }: { label: ReactNode; className: string }) {
+  const { common } = useAppSettings();
+  return (
+    <span title={common.demo.off} className="inline-flex">
+      <button type="button" disabled className={className}>
+        {label}
+        <span className="sr-only"> ({common.demo.off})</span>
+      </button>
+    </span>
+  );
+}
+
 export function resetKey(state: object): number {
   const round = rounds.get(state) ?? ++lastRound;
   rounds.set(state, round);

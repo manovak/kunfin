@@ -1,6 +1,8 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
+import { useAppSettings } from "@/components/app-settings";
+import { LockedButton } from "@/components/dialog";
 import { prepareDocumentUpload, saveDocument, type DocumentLink } from "@/app/(app)/documents/actions";
 import { sendFile } from "@/lib/upload";
 import { dropAreaClass, errorTextClass, smallButtonClass, xButtonClass } from "@/lib/ui";
@@ -64,6 +66,7 @@ export function DocumentUpload({ propertyId, link, labels }: { propertyId: strin
   const [pending, startTransition] = useTransition();
   const [errors, setErrors] = useState<string[]>([]);
   const input = useRef<HTMLInputElement>(null);
+  const { demo } = useAppSettings();
 
   const upload = (files: File[]) =>
     startTransition(async () => {
@@ -73,6 +76,7 @@ export function DocumentUpload({ propertyId, link, labels }: { propertyId: strin
       setErrors(refused);
     });
 
+  if (demo) return <LockedButton label={labels.add} className={smallButtonClass} />; // the demo takes no files
   return (
     <div className="flex flex-col items-start gap-1.5">
       <label className={`${smallButtonClass} inline-flex cursor-pointer items-center has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand`}>
@@ -105,10 +109,20 @@ export function FilesField({ label, labels, files, onChange, drop = false }: {
 }) {
   const [refused, setRefused] = useState<string[]>([]);
   const [over, setOver] = useState(false);
+  const { demo, common } = useAppSettings();
   const pick = (picked: File[]) => {
     setRefused(picked.map((file) => refusal(file, labels)).filter((why) => why !== null));
     onChange([...files, ...picked.filter((file) => refusal(file, labels) === null)]);
   };
+  if (demo) {
+    return (
+      <div className="flex flex-col items-start gap-2">
+        <input type="hidden" name="files" value="" />
+        <LockedButton label={label} className={smallButtonClass} />
+        <p className="text-xs text-muted">{common.demo.noFiles}</p>
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col items-start gap-2">
       <input type="hidden" name="files" value={files.map((file) => file.name).join("/")} />

@@ -1,6 +1,8 @@
 import { signOut } from "@/app/actions";
+import { LockedButton } from "@/components/dialog";
 import { SubmitButton } from "@/components/form-parts";
 import { deleteRefusal } from "@/lib/account";
+import { isDemo } from "@/lib/demo";
 import { listMySessions, requireMember } from "@/lib/auth";
 import { deviceName } from "@/lib/devices";
 import { messages } from "@/lib/i18n";
@@ -11,6 +13,8 @@ import { myRoles } from "@/lib/data/me";
 import {
   cardClass,
   cardHeaderClass,
+  dangerButtonClass,
+  noteClass,
   secondaryButtonClass,
   sectionTitleClass,
   settingLabelClass,
@@ -48,11 +52,13 @@ export default async function AccountPage() {
   const date = (timestamp: string) => formatDate(member.locale, todayIso(new Date(timestamp)));
   const value = "min-w-0 flex-1";
   const hint = "block text-sm font-normal text-muted";
+  const demo = isDemo(); // the demo keeps its shared logins as they are (lib/data refuses these too)
 
   return (
     <div className="flex flex-col gap-5">
       <SettingsTitle t={t} section="account" />
       <div className="flex max-w-3xl flex-col gap-5">
+        {demo && <p className={noteClass}>{common.demo.account}</p>}
         <section aria-labelledby="profile" className={`${cardClass} gap-1`}>
           <h2 id="profile" className={sectionTitleClass}>
             {t.profile}
@@ -68,7 +74,7 @@ export default async function AccountPage() {
               <span className="font-semibold break-words">{member.email}</span>
               <span className={hint}>{t.emailHint}</span>
             </span>
-            <EmailDialog t={t} common={common} />
+            {demo ? <LockedButton label={common.edit} className={smallButtonClass} /> : <EmailDialog t={t} common={common} />}
           </div>
           <div className={settingRowClass}>
             <span className={settingLabelClass}>{t.role}</span>
@@ -88,7 +94,7 @@ export default async function AccountPage() {
             <span className={`${value} font-semibold tracking-widest`} aria-hidden="true">
               ••••••••
             </span>
-            <PasswordDialog t={t} common={common} own={[member.name, member.email]} />
+            {demo ? <LockedButton label={t.change} className={smallButtonClass} /> : <PasswordDialog t={t} common={common} own={[member.name, member.email]} />}
           </div>
           <div className={settingRowClass}>
             <span className={settingLabelClass}>{common.signOut}</span>
@@ -106,7 +112,8 @@ export default async function AccountPage() {
             <h2 id="devices" className={sectionTitleClass}>
               {t.devices.title}
             </h2>
-            {sessions.length > 1 && (
+            {sessions.length > 1 && demo && <LockedButton label={t.devices.signOutOthers} className={secondaryButtonClass} />}
+            {sessions.length > 1 && !demo && (
               <form action={signOutOthers}>
                 <SubmitButton className={secondaryButtonClass}>{t.devices.signOutOthers}</SubmitButton>
               </form>
@@ -126,6 +133,8 @@ export default async function AccountPage() {
                   </span>
                   {session.current ? (
                     <span className={statusTagClass("connected")}>{t.devices.thisDevice}</span>
+                  ) : demo ? (
+                    <LockedButton label={t.devices.signOut} className={smallButtonClass} />
                   ) : (
                     <form action={endSession.bind(null, session.id)}>
                       <SubmitButton className={smallButtonClass}>{t.devices.signOut}</SubmitButton>
@@ -155,7 +164,7 @@ export default async function AccountPage() {
               </h2>
               <span className="text-sm text-muted">{t.deleteAccount.hint}</span>
             </span>
-            {!refusal && <DeleteAccountDialog t={t} common={common} />}
+            {!refusal && (demo ? <LockedButton label={t.deleteAccount.title} className={dangerButtonClass} /> : <DeleteAccountDialog t={t} common={common} />)}
           </div>
           {refusal && (
             <p className="pt-2 text-sm text-muted">
