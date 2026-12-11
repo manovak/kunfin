@@ -15,4 +15,15 @@ export async function register() {
   if (result.state === "no-url") console.warn("kunfin: DATABASE_URL is not set");
   else if (result.state === "failed") console.error(`kunfin: the database isn't ready: ${result.message}`);
   else console.info(result.ran.length ? `kunfin: database updated (${result.ran.join(", ")})` : "kunfin: database up to date");
+  if (result.state === "ready") await removeOldDataDaily();
+}
+
+// The personal data kunfin removes by itself (lib/data/retention.ts): now, then every 24 hours while the server runs.
+// The timer doesn't keep the server alive. A failed try is one line in the log and is tried again the next day.
+async function removeOldDataDaily() {
+  const { removeOldGuestNames } = await import("./lib/data/retention.ts");
+  const run = () =>
+    removeOldGuestNames().catch((error: unknown) => console.error(`kunfin: removing old guest names failed: ${error instanceof Error ? error.message : String(error)}`));
+  await run();
+  setInterval(run, 24 * 60 * 60 * 1000).unref();
 }
