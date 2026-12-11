@@ -35,7 +35,7 @@ Every field that holds, or may hold, data about a person. A new one is added her
 | `booking.guest_name` | The main guest of a short-term booking, as typed (for example "Anna L.") | Yes | Recognises the booking; removed for real 2 years after check-out by a nightly job, the booking stays (owner-approved, 31.10.2026) |
 | `booking.name_removed_at` | When the guest's name was removed | No (a date) | Shows "Guest (name removed)" instead of an empty name |
 | `property.street` | The property's street | Not on its own; with a lease it is where the tenant lives | The property's address |
-| `property.photo_path` | The property's one photo (a file in the private bucket) | Can be: a photo can show people or number plates | Shown at the top of the property's page; use an outside view without people (owner-approved, 21.10.2026) |
+| `property.photo_path` | The property's one photo (a stored file, G4) | Can be: a photo can show people or number plates | Shown at the top of the property's page; use an outside view without people (owner-approved, 21.10.2026) |
 | `property.name` | An extra's own name ("Parking 1", "Garage") | No | Tells a main property's extras apart (the extras design, owner-approved 24.11.2026) |
 | `company.name` | A company's name | No (a business) | Who costs are paid to |
 | `company.street` | A contractor's street (with its postal code and town) | Not on its own; for a one-person business it can be where they live | Where the contractor is, on its card and page (owner-approved with Contractors, 18.11.2026) |
@@ -47,28 +47,28 @@ Every field that holds, or may hold, data about a person. A new one is added her
 | `utility.name` | A utility's own name | No | Labels a utility |
 | `document.name` | An uploaded file's name | Can be: file names often contain names | Shown in document lists; rename such files before uploading |
 
-Files are personal data too when they hold it: signed leases, handover records, ID card scans. They live only in private storage, opened only after the login and company check: the database's `stored_file` table (MySQL/MariaDB version, `lib/data/files.ts`), or the private bucket (Supabase version, G4, G5). Free-text fields (notes, reminder titles, the deposit note) can hold it as well, so keep them to what the property needs.
+Files are personal data too when they hold it: signed leases, handover records, ID card scans. They live only in the database's `stored_file` table, and open only after the login and company check (`lib/data/files.ts`, G4, G5). Free-text fields (notes, reminder titles, the deposit note) can hold it as well, so keep them to what the property needs.
 
 ### Enforced
 
 | ID | Rule | Why | Checked by | Runs at |
 |---|---|---|---|---|
 | G1 | The register above matches the database, both ways | Data minimisation: no field appears without a decision, and the register never lists what no longer exists | `npm run check:constraints` | `npm run check` |
-| G2 | App code never logs (`console.*` in `app/`, `components/`, `lib/`, `proxy.ts`) | Server logs (Vercel) are outside the app's access rules and keep what they see | `npm run lint:constraints` (ESLint `no-console`) | `npm run check` |
+| G2 | App code never logs (`console.*` in `app/`, `components/`, `lib/`, `proxy.ts`) | Server logs (the host's) are outside the app's access rules and keep what they see | `npm run lint:constraints` (ESLint `no-console`) | `npm run check` |
 | G3 | No real personal data in the repo: no number that passes the OIB check digit (except the fakes below), no email address except placeholders, no phone number in international format | Git history is permanent and copied to every clone | `npm run check:constraints` (prints the location, never the value) | `npm run check` |
-| G4 | Storage buckets are created private and never made public | Files open only through the app's login check | `npm run check:constraints` | `npm run check` |
-| G5 | Signed file links last at most **60 s** for one document and **600 s** for a batch (the backup, a year's documents), written as a number | 60 s is enough to start opening a file; 600 s lets the backup fetch every file one after another; a leaked link soon stops working | `npm run check:constraints` | `npm run check` |
+| G4 | A stored file's content (`stored_file`) is read only in `lib/data/files.ts`, whose every read checks the login and the company | Files open only through the app's access check; there is no address that reaches a file around it | `npm run check:constraints` | `npm run check` |
+| G5 | Every route that sends a file (`fileResponse`) first answers 401 to someone not signed in, and `fileResponse` sends `Cache-Control: private, no-store` | A copied file address opens nothing for anyone else, and no shared cache keeps a copy | `npm run check:constraints` | `npm run check` |
 
-| G6 | The server functions run in the EU: `vercel.json` sets `"regions"` to EU regions only (`fra1` Frankfurt today; `cdg1`, `dub1`, `arn1` also allowed) | Every page with tenant data is rendered on the server, and Vercel's default region is in the US; the database is in Frankfurt | `npm run check:constraints` | `npm run check` |
+**G6, where the data lives** (decided, not checked by a tool: it is the choice of host). When your tenants are in the EU, run kunfin and its database at a host in the EU. Every page with tenant data is rendered on the server and every file is in the database, so both are processed where the host is.
 
 Fake OIBs allowed in tests: `12345678903`.
-Placeholder addresses allowed: `admin@email.com` (Supabase's config template); `support@kunfin.app`, kunfin's own public support address, Send feedback's recipient (`FEEDBACK_EMAIL` in lib/feedback.ts; not a person's data, agreed 5.12.2026); also any address at `example.com`, `example.org`, `example.net`, `.invalid` or `.test`.
+Placeholder addresses allowed: `support@kunfin.app`, kunfin's own public support address, Send feedback's recipient (`FEEDBACK_EMAIL` in lib/feedback.ts; not a person's data, agreed 5.12.2026); also any address at `example.com`, `example.org`, `example.net`, `.invalid` or `.test`.
 
 ### Measured, not yet enforced
 
 | Metric | Today | Direction | How to measure |
 |---|---|---|---|
-| Tenants whose lease ended more than 6 years ago | 0 (21.10.2026) | Reviewed yearly; those no longer needed are erased or anonymised | `npx supabase db query --linked -f scripts/retention.sql` |
+| Tenants whose lease ended more than 6 years ago | 0 (21.10.2026) | Reviewed yearly; those no longer needed are erased or anonymised | Run `scripts/retention.sql` on the database (read-only; for example in phpMyAdmin's SQL tab, or `mysql <database> < scripts/retention.sql`) |
 
 **6 years is a placeholder, not legal advice.** Confirm with your accountant how long rental records must be kept for tax, then put that number here and in `scripts/retention.sql`. ID card scans should be removed once a lease is over and the deposit is settled.
 

@@ -1,6 +1,6 @@
 // The CONSTRAINTS.md checks no standard tool covers (`npm run check:constraints`, part of `npm run check`):
 //   G1 the personal-data register matches the migrations   G3 no real personal data in the repo
-//   G4 storage buckets stay private   G5 signed file links stay short   G6 server functions run in the EU
+//   G4 a file's content is read only behind the access check   G5 every file route checks the sign-in first
 //   D5 the arbitrary-value count does not grow
 // It prints the rule and the location, never the matched value (that may be personal data). Exit 0 = pass, 1 = fail.
 import { execFileSync } from "node:child_process";
@@ -16,32 +16,13 @@ const constraints = read("CONSTRAINTS.md");
 const files = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { encoding: "utf8" })
   .split("\0")
   .filter(Boolean);
-const migrations = files.filter((p) => /^supabase\/migrations\/.+\.sql$/.test(p)).sort();
-// The MySQL/MariaDB migrations (db/migrations), read for G1 as well: a table's columns are those of either.
-const dbMigrations = files.filter((p) => /^db\/migrations\/.+\.sql$/.test(p)).sort();
+// The database's migrations (db/migrations), in order.
+const migrations = files.filter((p) => /^db\/migrations\/.+\.sql$/.test(p)).sort();
 const code = files.filter((p) => (/^(app|components|lib)\/.+\.tsx?$/.test(p) || p === "proxy.ts") && !p.endsWith(".test.ts"));
 
 // G1: every column of every table, replayed from the migrations in order.
 const columns = new Map();
 for (const path of migrations) {
-  const sql = read(path).replace(/--.*$/gm, "");
-  for (const m of sql.matchAll(/create table (?:if not exists )?public\.(\w+)\s*\(([\s\S]*?)\n\);/g)) {
-    const set = new Set();
-    for (const line of m[2].split("\n")) {
-      const column = /^\s*([a-z_][a-z0-9_]*)\s+(uuid|text|varchar|integer|bigint|smallint|numeric|boolean|date|timestamptz|timestamp|jsonb|json)\b/.exec(line);
-      if (column) set.add(column[1]);
-    }
-    columns.set(m[1], set);
-  }
-  for (const m of sql.matchAll(/alter table (?:only )?public\.(\w+)\s([\s\S]*?);/g)) {
-    const set = columns.get(m[1]) ?? new Set();
-    for (const c of m[2].matchAll(/add column (?:if not exists )?(\w+)/g)) set.add(c[1]);
-    for (const c of m[2].matchAll(/drop column (?:if exists )?(\w+)/g)) set.delete(c[1]);
-    for (const c of m[2].matchAll(/rename column (\w+) to (\w+)/g)) if (set.delete(c[1])) set.add(c[2]);
-    columns.set(m[1], set);
-  }
-}
-for (const path of dbMigrations) {
   const sql = read(path).replace(/--.*$/gm, "");
   for (const m of sql.matchAll(/create table (?:if not exists )?(\w+)\s*\(([\s\S]*?)\n\)\s*engine/g)) {
     const set = columns.get(m[1]) ?? new Set();
@@ -111,40 +92,29 @@ for (const path of files) {
   for (const m of body.matchAll(/\+\d{3}[ -]?\d{2}[ -]?\d{3}[ -]?\d{3,4}\b/g)) fail("G3 no real personal data", `${path}:${lineOf(body, m.index)} has a phone number`);
 }
 
-// G4: buckets are created private and never made public.
-for (const path of migrations) {
-  const sql = read(path).replace(/--.*$/gm, "");
-  for (const m of sql.matchAll(/insert into storage\.buckets[\s\S]*?;/g)) {
-    if (/values\s*\(\s*'[^']*'\s*,\s*'[^']*'\s*,\s*(\w+)/.exec(m[0])?.[1] !== "false") fail("G4 private files", `${path}:${lineOf(sql, m.index)} creates a bucket that is not private`);
-  }
-  for (const m of sql.matchAll(/update storage\.buckets[\s\S]*?;/g)) {
-    if (/\bpublic\s*=\s*true/.test(m[0])) fail("G4 private files", `${path}:${lineOf(sql, m.index)} makes a bucket public`);
-  }
-}
-
-// G5: signed links last at most 60 s for one document, 600 s for the backup's batch; the lifetime is a plain number.
-let links = 0;
+// G4: a stored file's content is read only in lib/data/files.ts, where every read checks the login and the company.
+const FILE_DOOR = "lib/data/files.ts";
 for (const path of code) {
+  if (path === FILE_DOOR) continue;
   const body = read(path);
-  for (const m of body.matchAll(/createSignedUrl(s?)\(([^;]*?)\)/g)) {
-    links++;
-    const seconds = m[2].split(",")[1]?.trim() ?? "";
-    const limit = m[1] ? 600 : 60;
-    if (!/^\d+$/.test(seconds) || Number(seconds) > limit) fail("G5 short links", `${path}:${lineOf(body, m.index)} must give a lifetime of at most ${limit} seconds, written as a number`);
+  for (const m of body.matchAll(/selectFrom\(\s*"stored_file"\s*\)[^;]*?\.(selectAll|select)\(([^)]*)\)/g)) {
+    if (m[1] === "selectAll" || /\bcontent\b/.test(m[2])) fail("G4 files behind the access check", `${path}:${lineOf(body, m.index)} reads a file's content outside ${FILE_DOOR}`);
   }
 }
 
-// G6: the server functions that render tenant data run in the EU. Other hosts ignore vercel.json.
-const EU_REGIONS = new Set(["fra1", "cdg1", "dub1", "arn1"]); // Frankfurt, Paris, Dublin, Stockholm
-let regions = [];
-try {
-  regions = JSON.parse(read("vercel.json")).regions ?? [];
-} catch {
-  // missing or not valid JSON: reported below
+// G5: every route that sends a file (fileResponse) asks who is signed in first and answers 401 without them, and
+// fileResponse keeps the file out of shared caches.
+let fileRoutes = 0;
+for (const path of code) {
+  if (path === "lib/file-response.ts") continue;
+  const body = read(path);
+  const send = body.search(/\bfileResponse\(/);
+  if (send < 0) continue;
+  fileRoutes++;
+  const guard = body.search(/if \(!actor\) return new Response\([^)]*status: 401/);
+  if (guard < 0 || guard > send) fail("G5 file routes check the sign-in", `${path}:${lineOf(body, send)} sends a file without first answering 401 to someone not signed in`);
 }
-if (regions.length === 0 || regions.some((r) => !EU_REGIONS.has(r))) {
-  fail("G6 EU processing", `vercel.json must set "regions" to EU regions only (${[...EU_REGIONS].join(", ")})`);
-}
+if (!read("lib/file-response.ts").includes('"Cache-Control": "private, no-store"')) fail("G5 file routes check the sign-in", 'lib/file-response.ts must send "Cache-Control": "private, no-store"');
 
 // D5: arbitrary values in class names (rounded-[28px]) may not grow. Variants such as has-[:checked]: don't count.
 let arbitrary = 0;
@@ -159,6 +129,6 @@ if (failures.length > 0) {
   process.exit(1);
 }
 console.log(
-  `CONSTRAINTS.md: all pass (G1 ${checkedColumns} personal-data-like columns, G3 ${files.length} files, G4 ${migrations.length} migrations, G5 ${links} signed links, G6 regions ${regions.join(", ")}, D5 ${arbitrary} arbitrary values)`,
+  `CONSTRAINTS.md: all pass (G1 ${checkedColumns} personal-data-like columns, G3 ${files.length} files, G4 ${code.length} code files, G5 ${fileRoutes} file routes, D5 ${arbitrary} arbitrary values)`,
 );
 for (const note of notes) console.log(`  note: ${note}`);
