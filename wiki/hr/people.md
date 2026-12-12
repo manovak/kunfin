@@ -35,7 +35,7 @@ Svaka osoba ima ulogu u svakoj tvrtki.
 
 S više tvrtki ona u kojoj si nalazi se na vrhu izbornika.
 
-1. Klikni je da vidiš svoje tvrtke, svaku s brojem nekretnina, pa klikni jednu da je otvoriš. Ctrl+klik otvara je u novoj kartici. Na mobitelu dodirni tvrtku na vrhu nadzorne ploče.
+1. Klikni je da vidiš svoje tvrtke, svaku s brojem nekretnina, pa klikni jednu da je otvoriš. Ctrl+klik otvara je u novoj kartici. Na mobitelu dodirni tvrtku na vrhu početne stranice.
 2. Crveni broj uz tvrtku je koliko toga kasni ili dospijeva unutar 7 dana. Crvena točka na tvrtki na vrhu znači da toga ima u drugoj tvrtki.
 3. Vlasnici na kraju popisa imaju **Upravljaj tvrtkama**.
 

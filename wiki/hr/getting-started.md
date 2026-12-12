@@ -38,19 +38,19 @@ Odlaziš zauvijek? Svoj račun možeš sam obrisati.
 
 Pronađi nekretninu, karticu, stanara, majstora, postavku ili uputu tipkanjem.
 
-1. Pritisni **Pretraži** u izborniku (na mobitelu: polje za pretraživanje na nadzornoj ploči), ili pritisni **/** ili **Ctrl+K**.
+1. Pritisni **Pretraži** u izborniku (na mobitelu: polje za pretraživanje na početnoj stranici), ili pritisni **/** ili **Ctrl+K**.
 2. Upiši nekoliko slova: ulicu, „osiguranje”, ime stanara ili majstora, ili pitanje.
 3. Odaberi rezultat strelicama i tipkom **Enter**, ili klikni na njega. **Esc** zatvara prozor.
 
-## Snalaženje na nadzornoj ploči {#dashboard}
+## Snalaženje na početnoj stranici {#dashboard}
 
-Nadzorna ploča prva je stranica nakon prijave: što te čeka, tvoji najmovi i domovi na prvi pogled.
+**Početna** je prva stranica nakon prijave: što te čeka, tvoji najmovi i domovi na prvi pogled.
 
 1. **Treba pažnju** (gore desno) crveno pokazuje što kasni, a ostalo što dolazi u idućih 30 dana.
 2. **Najmovi** pokazuju svaku iznajmljenu nekretninu u jednom retku kroz godinu, s prihodom i troškovima.
 3. Kartice domova pokazuju koliko su tvoji domovi koštali ove godine, po vrsti.
 4. **Kalendar** boji svaki dan: crveno kad nešto kasni, plavo kad je nešto planirano. Klikni dan da ga vidiš.
-5. **Prikaži iznose u** (gore desno) bira valutu za zbrojeve na nadzornoj ploči.
+5. **Prikaži iznose u** (gore desno) bira valutu za zbrojeve na početnoj stranici.
 
 > Stranice pojedine nekretnine uvijek su u njezinoj valuti. Zbroj s preračunatim iznosom počinje znakom ≈.
 
@@ -90,7 +90,7 @@ kunfin cilja na WCAG 2.2 razinu AA, standard koji koristi EU. Zadnja provjera 5.
 
 Sve radi i na mobitelu, s trakom na dnu umjesto izbornika.
 
-1. Traka na dnu vodi na nadzornu ploču, nekretnine, stanare i majstore; **Ti** otvara tvoj izbornik.
+1. Traka na dnu vodi na početnu stranicu, nekretnine, stanare i majstore; **Ti** otvara tvoj izbornik.
 2. Na nekretnini su kartice u redovima, po jedan za svaku skupinu (vlasnik, stanar, gosti).
 3. **Ti** ima Moj račun, Postavke, Pomoć i podrška i Odjavu.
 4. U izborniku preglednika odaberi **Dodaj na početni zaslon**: kunfin se tada otvara kao aplikacija, sa svojom ikonom.

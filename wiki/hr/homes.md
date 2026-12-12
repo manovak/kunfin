@@ -20,7 +20,7 @@ Prati koji su mjeseci tvoje najamnine plaćeni.
 2. Klikni mjesec i upiši dan kad si platio (zadano danas).
 3. Pritisni **Spremi**. Pločica postaje zelena s tim danom.
 
-- Na nadzornoj ploči **Dospijeva najamnina** pokazuje najamninu dok je ne označiš; **Gotovo** je ondje označava plaćenom danas.
+- Na početnoj stranici **Dospijeva najamnina** pokazuje najamninu dok je ne označiš; **Gotovo** je ondje označava plaćenom danas.
 - Označio si krivi mjesec? Klikni ga i pritisni **Ukloni uplatu**.
 
 ## Garaža ili spremište u najmu uz dom {#extra-agreement}

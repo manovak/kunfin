@@ -31,7 +31,7 @@ Označi najamninu svakog mjeseca kad stigne, da se zakašnjela odmah vidi.
 3. Pritisni **Spremi**. Pločica postaje zelena s tim danom.
 
 - Mjesec kojem je prošao dan dospijeća bez najamnine postaje crven: **Nije primljeno**.
-- Na nadzornoj ploči **Najamnina od …** pokazuje najamninu svakog mjeseca dok ne stigne; **Gotovo** je ondje bilježi kao primljenu danas.
+- Na početnoj stranici **Najamnina od …** pokazuje najamninu svakog mjeseca dok ne stigne; **Gotovo** je ondje bilježi kao primljenu danas.
 - Dan dospijeća najamnine odabire se u **Uredi** najma.
 
 ## Promjena najamnine {#change-rent}

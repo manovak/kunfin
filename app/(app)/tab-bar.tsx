@@ -6,7 +6,7 @@ import type { Messages } from "@/lib/i18n/en";
 import { menuRuleClass, sideMenuClass } from "@/lib/ui";
 import { NavLink } from "./nav-link";
 
-// A long name (Croatian's Nadzorna ploča) takes two centred lines in its fifth of a phone.
+// A long name takes two centred lines in its fifth of a phone.
 const tabLink = "relative flex min-h-12 flex-col items-center justify-center gap-0.5 text-center text-xs leading-tight";
 // The current tab: ink text and a short cobalt bar along the top edge.
 const tabActive = "font-semibold text-ink before:absolute before:top-0 before:h-0.5 before:w-8 before:rounded-full before:bg-brand";
