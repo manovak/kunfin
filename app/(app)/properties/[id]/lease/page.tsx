@@ -1,18 +1,21 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import { DialogButton } from "@/components/dialog";
 import { EmptyState } from "@/components/empty-state";
-import { CalendarIcon, ChevronRightIcon, PlusIcon } from "@/components/icons";
+import { CalendarIcon, PlusIcon } from "@/components/icons";
 import { tenantNames } from "@/lib/attention";
 import { emptyHowTo } from "@/lib/empty-how-to";
 import { requireMember } from "@/lib/auth";
 import { getDocuments, sectionDocuments } from "@/lib/documents";
 import { messages } from "@/lib/i18n";
-import { formatDate, todayIso } from "@/lib/i18n/locale";
+import { daysUntil } from "@/lib/attention";
+import { formatDate, formatMoney, plural, todayIso } from "@/lib/i18n/locale";
+import { inForce } from "@/lib/lease-rules";
 import { getLeases, type Lease } from "@/lib/leases";
 import { extraInView, extraName, extrasOf, withExtras } from "@/lib/extras";
 import { getProperty, getPropertyUses, listExtras } from "@/lib/properties";
-import { buttonClass, cardClass, cardHeaderClass, sectionTitleClass, tagClass } from "@/lib/ui";
+import { buttonClass, cardClass, cardHeaderClass, chipButtonClass, secondaryButtonClass, sectionTitleClass, tagClass } from "@/lib/ui";
 import { LeaseDocuments } from "./lease-documents";
 import { LeaseDialog } from "./lease-form";
 import { LeaseView } from "./lease-view";
@@ -49,7 +52,8 @@ export default async function LeasePage({ params, searchParams }: PageProps<"/pr
   const date = (d: string) => formatDate(member.locale, d);
   const archived = property.archived_at !== null;
   const base = `/properties/${property.id}/lease`;
-  const addLease = (previousEnd: boolean) =>
+  // In the rent header beside Mark this month received (secondary); the main button of an empty Lease & rent.
+  const addLease = (previousEnd: boolean, main = false) =>
     canEdit(member) && !archived && open && upcoming.length === 0 && (
       <LeaseDialog
         label={
@@ -58,20 +62,49 @@ export default async function LeasePage({ params, searchParams }: PageProps<"/pr
             {t.add}
           </>
         }
-        buttonClassName={`${buttonClass} inline-flex shrink-0 items-center gap-2 whitespace-nowrap`}
+        buttonClassName={`${main ? buttonClass : secondaryButtonClass} inline-flex shrink-0 items-center gap-2 whitespace-nowrap`}
         t={t}
         files={td}
         propertyId={property.id}
         previousEnd={previousEnd}
       />
     );
-  const card = (lease: Lease, title: string, note?: ReactNode, headerAction?: ReactNode) => (
+  // Previous leases (ended or cancelled): a button at the current lease card's bottom left (on an empty Lease & rent,
+  // under its message) that opens their list, built as the Dashboard's Show done: one row each, Open to its page.
+  const previousLeases = previous.length > 0 && (
+    <DialogButton label={t.previous} buttonClassName={secondaryButtonClass} title={t.previous} width="max-w-2xl">
+      <ul className="-mx-5 flex flex-col md:-mx-6">
+        {previous.map((lease) => {
+          const cancelled = lease.cancelled_at !== null;
+          return (
+            <li key={lease.id} className="flex items-center gap-3.5 border-t border-rule px-5 py-3 first:border-t-0 md:px-6">
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className={`font-semibold break-words ${cancelled ? "text-muted" : ""}`}>{tenantNames(lease)}</span>
+                  {cancelled && <span className={tagClass}>{t.cancelledTag}</span>}
+                </span>
+                <span className="block text-sm font-medium text-muted tabular-nums">
+                  {cancelled ? t.wasToStart.replace("{date}", date(lease.start_date)) : `${date(lease.start_date)} – ${lease.end_date ? date(lease.end_date) : "—"}`}
+                </span>
+              </span>
+              <Link href={`${base}/${lease.id}`} className={chipButtonClass}>
+                {t.open}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </DialogButton>
+  );
+  const card = (lease: Lease, title: string, note?: ReactNode, headerAction?: ReactNode, footerStart?: ReactNode, bare = false) => (
     <LeaseView
       key={lease.id}
       lease={lease}
       title={title}
       note={note}
       headerAction={headerAction}
+      footerStart={footerStart}
+      bare={bare}
       extras={withNames}
       nextStart={lease === current ? (upcoming[0]?.start_date ?? null) : null}
       currentEndsOn={lease === current ? null : (current?.end_date ?? null)}
@@ -88,6 +121,34 @@ export default async function LeasePage({ params, searchParams }: PageProps<"/pr
       files={td}
     />
   );
+  // The next lease while one runs: one line under the rent header (who moves in, when, the rent, in how many days)
+  // and Review, which opens it in a window (its facts, tenants, documents; Edit and Cancel lease inside). On its start
+  // date it becomes the current lease by itself. Without a current lease it is the page itself, as before.
+  const next = current ? upcoming[0] : undefined;
+  const nextLine = next && (
+    <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 rounded-2xl bg-brand-soft px-4 py-3 text-on-brand-soft">
+      <span aria-hidden="true" className="shrink-0 *:size-5">
+        <CalendarIcon />
+      </span>
+      <p className="min-w-0 flex-1 tabular-nums">
+        {t.next.line
+          .replace("{names}", tenantNames(next))
+          .replace("{date}", date(next.start_date))
+          .replace("{rent}", formatMoney(member.locale, inForce(next.rent_period, next.start_date)?.amount_cents ?? 0, next.currency))
+          .replace("{days}", plural(member.locale, daysUntil(next.start_date, today), t.hero.days))}
+      </p>
+      <DialogButton
+        label={t.next.review}
+        ariaLabel={t.next.reviewFor.replace("{names}", tenantNames(next))}
+        buttonClassName={chipButtonClass}
+        title={t.next.title}
+        subtitle={`${tenantNames(next)} · ${t.fromDay.replace("{date}", date(next.start_date))}`}
+        width="max-w-2xl"
+      >
+        {card(next, t.future, undefined, undefined, undefined, true)}
+      </DialogButton>
+    </div>
+  );
   // The changeover needs no one: on its start date the future lease is the current one (leases are split by date).
   const changeover = (lease: Lease) => (
     <p className="flex items-start gap-2 rounded-2xl bg-planned-soft px-3.5 py-2.5 text-sm text-on-planned-soft">
@@ -102,58 +163,22 @@ export default async function LeasePage({ params, searchParams }: PageProps<"/pr
     <div className="flex flex-col gap-4">
       <UseNote uses={uses} today={today} locale={member.locale} t={t} names={tp.uses} />
       {current
-        ? card(current, t.current, undefined, addLease(current.end_date === null))
+        ? card(current, t.facts.title, nextLine, addLease(current.end_date === null), previousLeases)
         : (open || previous.length === 0) && upcoming.length === 0 && (
             <section aria-labelledby="current-lease" className={cardClass}>
               <div className={`${cardHeaderClass} flex-wrap`}>
                 <h2 id="current-lease" className={sectionTitleClass}>
                   {t.current}
                 </h2>
-                {addLease(false)}
+                {addLease(false, true)}
               </div>
               <EmptyState text={previous.length > 0 ? t.noCurrent : t.none} help={await emptyHowTo("lease")} />
+              {previousLeases}
             </section>
           )}
-      {upcoming.map((lease) => card(lease, t.future, changeover(lease)))}
-      {previous.length > 0 && (
-        <section aria-labelledby="previous-leases" className={cardClass}>
-          <h2 id="previous-leases" className={sectionTitleClass}>
-            {t.previous}
-          </h2>
-          <div className="flex flex-col">
-            <div aria-hidden="true" className="hidden grid-cols-12 gap-x-4 border-b border-rule px-3.5 pb-2 text-sm text-muted md:grid">
-              <span className="col-span-6">{t.columns.tenants}</span>
-              <span className="col-span-3">{t.columns.from}</span>
-              <span className="col-span-3">{t.columns.to}</span>
-            </div>
-            <ul className="flex flex-col divide-y divide-rule">
-              {previous.map((lease) => {
-                const cancelled = lease.cancelled_at !== null;
-                const to = cancelled || !lease.end_date ? null : date(lease.end_date);
-                return (
-                  <li key={lease.id}>
-                    <Link href={`${base}/${lease.id}`} className="grid min-h-14 grid-cols-12 items-center gap-x-4 rounded-2xl px-4 py-2.5 hover:bg-surface-2">
-                      <span className="col-span-11 flex min-w-0 flex-wrap items-center gap-2 md:col-span-6">
-                        <span className={`font-semibold ${cancelled ? "text-muted" : ""}`}>{tenantNames(lease)}</span>
-                        {cancelled && <span className={tagClass}>{t.cancelledTag}</span>}
-                      </span>
-                      {/* On a phone the dates share one line under the names; from md they get their own columns. */}
-                      <span className="col-span-11 text-sm text-muted tabular-nums md:col-span-3 md:text-base md:text-ink">
-                        <span className="md:hidden">{cancelled ? t.wasToStart.replace("{date}", date(lease.start_date)) : `${date(lease.start_date)} – ${to}`}</span>
-                        <span className={`hidden md:inline ${cancelled ? "text-muted" : ""}`}>{date(lease.start_date)}</span>
-                      </span>
-                      <span className={`hidden tabular-nums md:col-span-2 md:block ${cancelled ? "text-muted" : ""}`}>{to ?? "—"}</span>
-                      <span className="col-start-12 row-span-2 row-start-1 self-center justify-self-end text-muted md:row-span-1 md:row-start-auto">
-                        <ChevronRightIcon />
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        </section>
-      )}
+      {(current ? upcoming.slice(1) : upcoming).map((lease) => card(lease, t.future, changeover(lease)))}
+      {/* Neither a current lease nor its empty card (a home now, its old leases kept): the button on its own. */}
+      {!current && !(open || previous.length === 0) && previousLeases}
     </div>
   );
 }

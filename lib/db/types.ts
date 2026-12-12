@@ -201,6 +201,16 @@ export interface HomeLease {
   created_at: ColumnType<Date, Date | string | undefined, Date | string>;
 }
 
+export interface HomeLeaseContact {
+  id: string;
+  home_lease_id: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  website: string | null;
+  created_at: ColumnType<Date, Date | string | undefined, Date | string>;
+}
+
 export interface HomeRent {
   id: string;
   home_lease_id: string;
@@ -477,6 +487,7 @@ export interface DB {
   exchange_rate: ExchangeRate;
   expense: Expense;
   home_lease: HomeLease;
+  home_lease_contact: HomeLeaseContact;
   home_rent: HomeRent;
   invitation: Invitation;
   latest_rate: LatestRate;

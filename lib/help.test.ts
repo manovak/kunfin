@@ -96,7 +96,6 @@ test("searchHelp: every word somewhere, case and accents aside; the title first,
   assert.equal(searchHelp(index, "add a lease", fold)[0].id, "add-lease");
 });
 
-// Empty at 1.0.0: releases are listed from 1.0.1 on.
 test("What's new: the same releases in every language, newest first, each with a summary and points; links lead to how-tos", () => {
   const ids = (locale: string) => readWhatsNew(locale).map((r) => r.id);
   for (const locale of HELP_LOCALES) {

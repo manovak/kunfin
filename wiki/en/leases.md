@@ -26,11 +26,11 @@ Everyone who lives in your properties now, and how to reach them.
 
 Tick each month's rent as it comes in, so a late one stands out.
 
-1. Open **Lease & rent**. Under the lease's details, each month of the year is a tile.
-2. Click the month and fill in the day the rent came in (today by default).
-3. Press **Save**. The tile turns green with that day.
+1. Open **Lease & rent**. At the top, **Mark this month received** records this month's rent as received today.
+2. For another month: under **Rent received** (on the right; under the rent on a phone), click its tile and fill in the day the rent came in (today by default).
+3. Press **Save**. The tile turns green.
 
-- A month whose due day has passed without rent turns red: **Not received**.
+- A month whose due day has passed without rent turns red, and the line under the rent says how many days late it is.
 - On the Dashboard, **Rent from …** shows each month's rent until it is received; **Done** there records it as received today.
 - To set the day rent is due, pick it in the lease's **Edit**.
 
@@ -65,7 +65,7 @@ When the tenant moves out: the last day, and what went back of the deposit.
 3. Fill in how much of the deposit went back and when, or press **Return all**. You can also do this later.
 4. Kept part of it? Add the reason. Press **Save**.
 
-> The lease moves to **Previous leases** and stays there for good: leases and tenants are never deleted.
+> The lease moves to **Previous leases** (the button at the bottom left of the lease card) and stays there for good: leases and tenants are never deleted.
 
 ## Add the next lease before this one ends {#next-lease}
 
@@ -73,6 +73,6 @@ Sign up the next tenant while the current one still lives there.
 
 1. Open **Lease & rent** and press **+ Add new lease**, as for any lease.
 2. Fill it in with its own start date and press **Save**.
-3. It gets its own card, **Future lease**. On its start day it becomes the current lease by itself.
+3. It shows as one line under the rent: who moves in, when, the rent and in how many days. **Review** opens it. On its start day it becomes the current lease by itself.
 
-> Tenant backed out? Open the future lease's **Edit** and press **Cancel lease** (bottom left).
+> Tenant backed out? Press **Review**, then **Edit**, and **Cancel lease** (bottom left).

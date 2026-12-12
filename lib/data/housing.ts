@@ -22,15 +22,36 @@ export async function homeLeases(actor: Actor, filter: { property?: string; extr
   const leases = await query.execute();
   if (leases.length === 0) return [];
   const ids = leases.map((l) => l.id);
-  const [rents, payments] = await Promise.all([
+  const [rents, payments, contacts] = await Promise.all([
     db().selectFrom("home_rent").selectAll().where("home_lease_id", "in", ids).orderBy("valid_from").execute(),
     db().selectFrom("rent_payment").select(["home_lease_id", "month", "paid_on"]).where("home_lease_id", "in", ids).execute(),
+    db().selectFrom("home_lease_contact").selectAll().where("home_lease_id", "in", ids).orderBy("created_at").execute(),
   ]);
   return leases.map((lease) => ({
     ...asRow(lease),
     home_rent: rents.filter((r) => r.home_lease_id === lease.id).map(asRow),
     rent_payment: payments.filter((p) => p.home_lease_id === lease.id).map(({ month, paid_on }) => ({ month, paid_on })),
+    home_lease_contact: contacts.filter((c) => c.home_lease_id === lease.id).map(asRow),
   }));
+}
+
+// The landlord's contacts on a rented home's agreement (Housing, owner-approved 12.12.2026): owners and editors of the
+// property's company add, change and remove them. The table checks the phone's and email's forms and the web link.
+export type HomeContactValues = { name: string; phone: string | null; email: string | null; website: string | null };
+
+export async function addHomeContact(actor: Actor, leaseId: string, values: HomeContactValues): Promise<void> {
+  await requireRow(actor, "home_lease", leaseId, "edit");
+  await db().insertInto("home_lease_contact").values({ id: randomUUID(), home_lease_id: leaseId, ...values }).execute();
+}
+
+export async function updateHomeContact(actor: Actor, contactId: string, values: HomeContactValues): Promise<void> {
+  await requireRow(actor, "home_lease_contact", contactId, "edit");
+  await db().updateTable("home_lease_contact").set(values).where("id", "=", contactId).execute();
+}
+
+export async function removeHomeContact(actor: Actor, contactId: string): Promise<void> {
+  await requireRow(actor, "home_lease_contact", contactId, "edit");
+  await db().deleteFrom("home_lease_contact").where("id", "=", contactId).execute();
 }
 
 // Changing a home's rental agreement, its rent and the months paid (Housing): owners and editors of the property's

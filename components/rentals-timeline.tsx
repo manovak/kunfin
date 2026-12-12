@@ -4,7 +4,7 @@ import { MonthLine, type ChartMonth } from "@/app/(app)/properties/[id]/charts";
 import { Flows } from "@/components/dashboard-cards";
 import { YearChange } from "@/components/year-change";
 import type { StretchKind } from "@/lib/timeline";
-import { cardClass, disclosureClass, filterChipClass, sectionTitleClass, tagClass } from "@/lib/ui";
+import { cardClass, disclosureClass, figureClass, filterChipClass, sectionTitleClass, tagClass } from "@/lib/ui";
 
 // The Dashboard's rentals (dashboard v2, 14.11.2026; docs/ui.md, Dashboard): All · Long-term · Short-term chips top
 // right while both kinds show (the whole card for one kind: money-rows.tsx); each rental's year on one line (its
@@ -103,7 +103,7 @@ export function RentalsTimeline({ view, labels, className }: { view: TimelineVie
   const rest = view.rows.slice(SHOWN);
   const swatch = (tone: string) => <span aria-hidden="true" className={`inline-block size-2.5 rounded-sm ${tone}`} />;
   return (
-    <section aria-labelledby="rentals-timeline" className={`${cardClass} min-w-0 ${className}`}>
+    <section aria-labelledby="rentals-timeline" className={`${cardClass} @container min-w-0 ${className}`}>
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <div className="min-w-0">
           <h2 id="rentals-timeline" className={sectionTitleClass}>
@@ -164,7 +164,7 @@ export function RentalsTimeline({ view, labels, className }: { view: TimelineVie
       <div className="flex flex-col gap-4 border-t border-rule pt-4 sm:flex-row">
         <div className="flex flex-col gap-1 sm:w-56 sm:shrink-0">
           <p className="text-sm text-muted">{labels.resultSoFarIn}</p>
-          <p className={`text-4xl font-bold tabular-nums ${view.loss ? "text-danger" : "text-brand"}`}>{view.result}</p>
+          <p className={figureClass(view.loss)}>{view.result}</p>
           <Flows flow={view.flow} words={labels} className="text-sm" />
           <p className="mt-1 text-sm">
             {view.change !== null ? <YearChange percent={view.change} vs={view.vs} labels={labels} goodUp chip /> : <span className={tagClass}>{labels.noComparison}</span>}
@@ -180,7 +180,7 @@ export function RentalsTimeline({ view, labels, className }: { view: TimelineVie
                     </Link>
                   </dt>
                   <dd className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                    <span className={`text-3xl font-bold tabular-nums ${kind.loss ? "text-danger" : "text-brand"}`}>{kind.result}</span>
+                    <span className={`text-3xl font-bold tracking-tight tabular-nums ${kind.loss ? "text-danger" : "text-brand"}`}>{kind.result}</span>
                     <span className="text-sm">
                       {/* "No comparison yet" once, on the total above. */}
                       <YearChange percent={kind.change} labels={labels} goodUp chip />

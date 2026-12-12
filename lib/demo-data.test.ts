@@ -83,9 +83,9 @@ test("demoData: every photo it names is in demo/photos, as a JPEG", { skip: noPh
   for (const photo of photos) assert.deepEqual([...readFileSync(path.join("demo", "photos", photo)).subarray(0, 3)], [0xff, 0xd8, 0xff], photo);
 });
 
-test("demoData: every tenant and contractor contact has a phone, all different, all in the UK's fiction range (G3)", () => {
+test("demoData: every tenant, contractor contact and landlord contact has a phone, all different, all in the UK's fiction range (G3)", () => {
   const { tables } = demoData("2027-06-15", people);
-  const phones = [...(tables.tenant ?? []), ...(tables.company_contact ?? [])].map((row: Row) => s(row.phone));
+  const phones = [...(tables.tenant ?? []), ...(tables.company_contact ?? []), ...(tables.home_lease_contact ?? [])].map((row: Row) => s(row.phone));
   assert.ok(phones.length > 0);
   for (const phone of phones) assert.match(phone, /^\+447700900\d{3}$/);
   assert.equal(new Set(phones).size, phones.length);

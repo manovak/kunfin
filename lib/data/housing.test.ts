@@ -5,7 +5,7 @@ import { db } from "../db/client.ts";
 import { migrate } from "../db/migrate.ts";
 import { emptyTestDatabase } from "../db/test-database.ts";
 import { NoAccess, Refused } from "./access.ts";
-import { addHomeLease, addHomeRent, correctHomeRent, homeLeases, markHomeRentPaid, removeHomeRent, unmarkHomeRentPaid, updateHomeLease } from "./housing.ts";
+import { addHomeContact, addHomeLease, addHomeRent, correctHomeRent, homeLeases, markHomeRentPaid, removeHomeContact, removeHomeRent, unmarkHomeRentPaid, updateHomeContact, updateHomeLease } from "./housing.ts";
 
 // A home's rental agreement, its rent and the months paid, on an empty TEST_DATABASE_URL (skipped without it).
 const url = process.env.TEST_DATABASE_URL;
@@ -97,4 +97,22 @@ test("paid: a month marked by an editor, its day corrected, kept by Done, and re
   assert.deepEqual(row, { paid_on: "2026-03-04", created_by: ids.editor });
   await unmarkHomeRentPaid(editor, lease.id, "2026-03-01");
   assert.deepEqual((await homeLeases(editor, { property: ids.home }))[0].rent_payment, []);
+});
+
+test("contacts: editors add, change and remove the landlord's contacts; a viewer can't; the table checks the forms", { skip }, async () => {
+  const [lease] = await homeLeases(editor, { property: ids.home });
+  const desk = { name: "Customer service", phone: "+447700900120", email: "desk@example.com", website: "https://example.com/support" };
+  await assert.rejects(addHomeContact(viewer, lease.id, desk), NoAccess);
+  await addHomeContact(editor, lease.id, desk);
+  await addHomeContact(editor, lease.id, { name: "Anna Berg", phone: null, email: null, website: null });
+  let [saved] = await homeLeases(viewer, { property: ids.home });
+  assert.deepEqual(saved.home_lease_contact.map((c) => c.name), ["Customer service", "Anna Berg"]);
+  const anna = saved.home_lease_contact[1];
+  await assert.rejects(updateHomeContact(viewer, anna.id, { ...desk, name: "Anna" }), NoAccess);
+  await updateHomeContact(editor, anna.id, { name: "Anna Berg", phone: "+447700900121", email: null, website: null });
+  await assert.rejects(addHomeContact(editor, lease.id, { ...desk, phone: "0991234567" }), /CONSTRAINT `home_lease_contact.phone`/);
+  await assert.rejects(removeHomeContact(viewer, anna.id), NoAccess);
+  await removeHomeContact(editor, anna.id);
+  [saved] = await homeLeases(editor, { property: ids.home });
+  assert.deepEqual(saved.home_lease_contact.map((c) => [c.name, c.phone]), [["Customer service", "+447700900120"]]);
 });

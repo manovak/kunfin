@@ -57,8 +57,8 @@ export function demoData(today: string, people: Record<DemoPerson, string>): Dem
     return next;
   };
 
-  const t: Required<Pick<DemoData["tables"], "organization" | "member" | "company" | "company_contact" | "property" | "property_use" | "property_link" | "home_lease" | "home_rent" | "booking" | "lease" | "tenant" | "rent_period" | "rent_payment" | "contract" | "contract_amount" | "expense" | "utility" | "tenant_bill" | "provider" | "maintenance" | "reminder" | "document">> = {
-    organization: [], member: [], company: [], company_contact: [], property: [], property_use: [], property_link: [], home_lease: [], home_rent: [], booking: [],
+  const t: Required<Pick<DemoData["tables"], "organization" | "member" | "company" | "company_contact" | "property" | "property_use" | "property_link" | "home_lease" | "home_lease_contact" | "home_rent" | "booking" | "lease" | "tenant" | "rent_period" | "rent_payment" | "contract" | "contract_amount" | "expense" | "utility" | "tenant_bill" | "provider" | "maintenance" | "reminder" | "document">> = {
+    organization: [], member: [], company: [], company_contact: [], property: [], property_use: [], property_link: [], home_lease: [], home_lease_contact: [], home_rent: [], booking: [],
     lease: [], tenant: [], rent_period: [], rent_payment: [], contract: [], contract_amount: [], expense: [], utility: [], tenant_bill: [], provider: [], maintenance: [], reminder: [], document: [],
   };
   const files: DemoFile[] = [];
@@ -320,6 +320,11 @@ export function demoData(today: string, people: Record<DemoPerson, string>): Dem
   const home = property(nl, { street: "Björkgatan 4", postal_code: "11350", city: "Stockholm", country: "SE", type: "apartment", floor: "1", living_area: 81, rooms: 3, currency: "SEK", ownership: "rent", housing: "rented" }, [["primary_home", homeStart]]);
   const homeLease = id();
   t.home_lease.push({ id: homeLease, property_id: home.id, landlord_name: "Fastighets AB Ekbacken", start_date: homeStart, notice_months: 3, due_day: 25, deposit_cents: 2_800_000, deposit_paid_on: addDays(homeStart, -14), currency: "SEK" });
+  // The landlord's contacts on Housing: a desk with its support page, and a person (made up; phones from the fiction range).
+  t.home_lease_contact.push(
+    { id: id(), home_lease_id: homeLease, name: "Customer service", phone: phone(), email: "kundservice@example.com", website: "https://example.com/support" },
+    { id: id(), home_lease_id: homeLease, name: "Anna Berg", phone: phone(), email: "anna.berg@example.com", website: null },
+  );
   t.home_rent.push({ id: id(), home_lease_id: homeLease, valid_from: homeStart, amount_cents: 1_420_000, currency: "SEK" });
   t.home_rent.push({ id: id(), home_lease_id: homeLease, valid_from: `${year}-01-01`, amount_cents: 1_465_000, currency: "SEK" });
   for (const month of monthsFrom(homeStart, today.slice(8) >= "25" ? thisMonth : lastMonth)) {

@@ -7,7 +7,7 @@
 // stands out: late, due within 7 days, or later.
 // Plain YYYY-MM-DD strings, as in lease-rules.
 import { addDays, addMonths, inForce, monthRange, shiftDate } from "./lease-rules.ts";
-import { RENT_TRACKED_FROM, rentDueOn } from "./rent-payments.ts";
+import { rentDueOn, rentTrackedFrom } from "./rent-payments.ts";
 
 // contract_id: a fixed cost's own reminder, changed on Bills (with the cost) rather than in the reminder dialog;
 // maintenance_id: a maintenance entry's own (Remind me next time), changed in the entry's dialog on Maintenance;
@@ -119,34 +119,35 @@ const rentChanges = (l: LeaseIn): AttentionItem[] =>
     .map((p) => ({ kind: "rentChange", key: `c-${l.id}-${p.valid_from}`, date: p.valid_from, propertyId: l.property_id, amountCents: p.amount_cents, currency: l.currency }));
 // An agreement's rent not yet marked paid (a rented home's, or a tenant's lease), at the rent in force on its due day (a
 // due day before the start becomes the start), while it runs: each month whose day has passed since rent is followed
-// (RENT_TRACKED_FROM: overdue, until marked), and the next one from today on (this month's or the next).
+// (rentTrackedFrom: overdue, until marked), and the next one from today on (this month's or the next).
 function unpaidRents(
   a: { start_date: string; end_date: string | null; due_day?: number | null; rents: { valid_from: string; amount_cents: number }[]; paid?: { month: string }[] },
   today: string,
 ): { month: string; date: string; amountCents: number }[] {
   const paid = new Set((a.paid ?? []).map((p) => p.month));
+  const tracked = rentTrackedFrom(paid);
   const firstMonth = addMonths(a.start_date, 0);
-  const from = [firstMonth, [RENT_TRACKED_FROM, addMonths(today, 0)].sort()[0]].sort()[1];
+  const from = [firstMonth, [tracked, addMonths(today, 0)].sort()[0]].sort()[1];
   const rents: { month: string; date: string; amountCents: number }[] = [];
   // Up to the month after this one, or after the agreement's first month when it starts later.
   for (const month of monthRange(from, addMonths([addMonths(today, 0), firstMonth].sort()[1], 1))) {
     const date = rentDueOn(month, { start_date: a.start_date, due_day: a.due_day ?? null });
     const rent = inForce(a.rents, date);
-    if (paid.has(month) || !rent || (a.end_date !== null && date > a.end_date) || (date < today && month < RENT_TRACKED_FROM)) continue;
+    if (paid.has(month) || !rent || (a.end_date !== null && date > a.end_date) || (date < today && month < tracked)) continue;
     rents.push({ month, date, amountCents: rent.amount_cents });
     if (date >= today) break;
   }
   return rents;
 }
 // Every rent due day in [from, to] while the agreement runs, paid or not, from the month rent is followed
-// (RENT_TRACKED_FROM: earlier months were never marked): the calendar's.
+// (rentTrackedFrom: earlier months were never marked): the calendar's.
 function rentDays(
   a: { start_date: string; end_date: string | null; due_day?: number | null; rents: { valid_from: string; amount_cents: number }[]; paid?: { month: string }[] },
   from: string,
   to: string,
 ): { month: string; date: string; amountCents: number; paid: boolean }[] {
   const paid = new Set((a.paid ?? []).map((p) => p.month));
-  const first = [addMonths(a.start_date, 0), addMonths(from, 0), RENT_TRACKED_FROM].sort()[2];
+  const first = [addMonths(a.start_date, 0), addMonths(from, 0), rentTrackedFrom(paid)].sort()[2];
   if (first > to) return [];
   return monthRange(first, addMonths(to, 0)).flatMap((month) => {
     const date = rentDueOn(month, { start_date: a.start_date, due_day: a.due_day ?? null });

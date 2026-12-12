@@ -198,12 +198,24 @@ export function billsTotal(bills: { amount_cents: number }[]): number | null {
 // against the year before are its utilities' together (yearChange, month for month). kindLabel: a type's name.
 type TileUtility = { id: string; kind: string; label: string; tenant_bill: { month: string; amount_cents: number }[] };
 export function utilityTiles(utilities: TileUtility[], year: string, today: string, kindLabel: (kind: string) => string) {
+  // A kind with two utilities or more (two electricity meters) gets a tile each, by its own label (the cards under the
+  // header no longer show their year total, 12.12.2026), numbered only when two would read the same.
+  const several = (kind: string) => utilities.filter((u) => u.kind === kind).length > 1;
   const groups: { key: string; label: string; utilities: TileUtility[] }[] = [];
   for (const u of utilities) {
-    const key = u.kind === "other" ? u.id : u.kind;
+    const own = u.kind === "other" || several(u.kind);
+    const key = own ? u.id : u.kind;
     const group = groups.find((g) => g.key === key);
     if (group) group.utilities.push(u);
-    else groups.push({ key, label: u.kind === "other" ? u.label : kindLabel(u.kind), utilities: [u] });
+    else groups.push({ key, label: own ? u.label : kindLabel(u.kind), utilities: [u] });
+  }
+  const count = new Map(groups.map((g) => [g.label, groups.filter((o) => o.label === g.label).length]));
+  const seen = new Map<string, number>();
+  for (const g of groups) {
+    if ((count.get(g.label) ?? 0) < 2) continue;
+    const n = (seen.get(g.label) ?? 0) + 1;
+    seen.set(g.label, n);
+    g.label = `${g.label} ${n}`;
   }
   return groups.map((g) => {
     const inYear = g.utilities.flatMap((u) => u.tenant_bill.filter((bill) => bill.month.startsWith(year)));

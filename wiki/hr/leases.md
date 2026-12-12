@@ -26,11 +26,11 @@ Svi koji sada žive u tvojim nekretninama i kako ih dobiti.
 
 Označi najamninu svakog mjeseca kad stigne, da se zakašnjela odmah vidi.
 
-1. Otvori **Najam i najamnina**. Ispod podataka o najmu svaki je mjesec u godini jedna pločica.
-2. Klikni mjesec i upiši dan kad je najamnina stigla (zadano danas).
-3. Pritisni **Spremi**. Pločica postaje zelena s tim danom.
+1. Otvori **Najam i najamnina**. Na vrhu **Označi ovaj mjesec primljenim** bilježi najamninu ovog mjeseca kao primljenu danas.
+2. Za drugi mjesec: pod **Primljena najamnina** (desno; na mobitelu ispod najamnine) klikni njegovu pločicu i upiši dan kad je najamnina stigla (zadano danas).
+3. Pritisni **Spremi**. Pločica postaje zelena.
 
-- Mjesec kojem je prošao dan dospijeća bez najamnine postaje crven: **Nije primljeno**.
+- Mjesec kojem je prošao dan dospijeća bez najamnine postaje crven, a redak ispod najamnine kaže koliko dana kasni.
 - Na početnoj stranici **Najamnina od …** pokazuje najamninu svakog mjeseca dok ne stigne; **Gotovo** je ondje bilježi kao primljenu danas.
 - Dan dospijeća najamnine odabire se u **Uredi** najma.
 
@@ -65,7 +65,7 @@ Kad se stanar iseli: zadnji dan i koliko je depozita vraćeno.
 3. Upiši koliko je depozita vraćeno i kada, ili pritisni **Vrati sve**. To možeš i kasnije.
 4. Zadržao si dio? Upiši razlog. Pritisni **Spremi**.
 
-> Najam prelazi u **Prethodni najmovi** i ondje ostaje zauvijek: najmovi i stanari nikad se ne brišu.
+> Najam prelazi u **Prethodni najmovi** (gumb dolje lijevo na kartici najma) i ondje ostaje zauvijek: najmovi i stanari nikad se ne brišu.
 
 ## Novi najam prije kraja ovoga {#next-lease}
 
@@ -73,6 +73,6 @@ Upiši sljedećeg stanara dok sadašnji još stanuje.
 
 1. Otvori **Najam i najamnina** i pritisni **+ Dodaj novi najam**, kao za svaki najam.
 2. Ispuni ga s njegovim datumom početka i pritisni **Spremi**.
-3. Dobiva svoju karticu, **Budući najam**. Na dan početka sam postaje trenutačni najam.
+3. Pokazuje se kao jedan redak ispod najamnine: tko se useljava, kada, najamnina i za koliko dana. **Pregledaj** ga otvara. Na dan početka sam postaje trenutačni najam.
 
-> Stanar je odustao? Otvori **Uredi** budućeg najma i pritisni **Otkaži najam** (dolje lijevo).
+> Stanar je odustao? Pritisni **Pregledaj**, zatim **Uredi** i **Otkaži najam** (dolje lijevo).

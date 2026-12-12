@@ -163,7 +163,7 @@ test("an agreement starting in a later month: its first rent is on its due day i
   assert.deepEqual(keys({ homes: [homeLease({ start_date: "2026-10-24", due_day: 1, home_rent: [{ valid_from: "2026-10-24", amount_cents: 1 }] })] }), ["h-h-2026-10-24"]); // starts in 4 days
 });
 
-// Rent is followed from November 2026 (RENT_TRACKED_FROM): a month whose day has passed unpaid stays, overdue, until it is
+// Rent is followed from November 2026 (rentTrackedFrom; or from the first month paid): a month whose day has passed unpaid stays, overdue, until it is
 // marked paid; a paid month is gone and the next one shows.
 test("a home's rent unpaid after its due day stays overdue from November 2026; a paid month is gone", () => {
   const dec = "2026-12-03";
@@ -178,6 +178,8 @@ test("a home's rent unpaid after its due day stays overdue from November 2026; a
   assert.deepEqual(aheadItems({ reminders: [], policies: [], leases: [], homes: [homeLease({ rent_payment: both })] }, dec).map((i) => i.key), ["h-h-2027-01-25"]);
   // October (before rent was followed) is never overdue.
   assert.ok(!ids({}).includes("h-h-2026-10-25"));
+  // Unless September was marked paid: then October is a gap, overdue too.
+  assert.deepEqual(ids({ rent_payment: [{ month: "2026-09-01" }, { month: "2026-11-01" }] }), ["h-h-2026-10-25", "h-h-2026-12-25"]);
 });
 
 // A tenant's rent (Lease & rent): due on the lease's due day (empty: the 1st), "Rent from <tenants>", until received;

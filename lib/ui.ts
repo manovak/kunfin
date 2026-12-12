@@ -1,5 +1,8 @@
 // Shared styles of the "Ledger" look. Colors come from the tokens in app/globals.css.
 export const cardClass = "flex flex-col gap-4 rounded-3xl bg-surface p-5 shadow-card";
+// The rent header at the top of Lease & rent (later Housing): a card tinted cobalt from its top left, the rent on the left
+// and the year's months on the right; stacked on a phone and up to lg. A container, for figureClass.
+export const heroCardClass = "@container flex flex-col gap-6 rounded-3xl bg-linear-to-br from-brand-soft to-surface to-60% p-5 shadow-card md:p-6 lg:flex-row lg:gap-8";
 // A card's header: its title on the left, its own action top right (a 44 px button, or the 44 px year selector), at the
 // same height and place in every card (docs/ui.md, Cards); a long title takes a second line, the action stays.
 export const cardHeaderClass = "flex min-h-10 items-center justify-between gap-3";
@@ -9,6 +12,10 @@ export const disclosureClass =
   "press flex min-h-11 cursor-pointer list-none items-center gap-2 font-semibold select-none [&::-webkit-details-marker]:hidden";
 // A page's own title (h1): 24 px on a phone, 30 px from md. The property name over its photo is the one exception.
 export const pageTitleClass = "text-2xl font-semibold tracking-tight md:text-3xl";
+// A card's or header's main figure (docs/ui.md, Figures; 12.12.2026): 36 px bold, 30 px where its container is
+// narrower than 288 px (a 320 px phone); cobalt, red for a loss (the owner's pick after seeing black on the demo,
+// 12.12.2026). Its card (or the part it sits in) is the @container.
+export const figureClass = (loss = false) => `text-3xl leading-tight font-bold tracking-tight tabular-nums @2xs:text-4xl ${loss ? "text-danger" : "text-brand"}`;
 // A card's heading, in sentence case. Small tracked capitals are kept for capsLabelClass only.
 export const sectionTitleClass = "text-xl font-semibold";
 // Tracked capitals, kept for the sidebar's PROPERTIES heading (and, in cobalt, the tab row's OWNER / TENANT).
@@ -71,10 +78,11 @@ export const dangerButtonClass =
 // bare drop-down (SelectBox, the label's one element) in ink, its chevron 16 px from the pill's edge as the label is.
 export const pillSelectClass =
   "inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-surface-2 pr-0.5 pl-4 text-sm text-muted *:h-9 *:cursor-pointer *:rounded-full *:px-1 *:font-semibold *:text-ink";
-// A month of rent (RentMonthTiles: Housing's Rent paid, later Lease & rent's): a 64 px tile, the month over its state;
-// green paid, red not paid after its due day, blue due this month, white a later month, faint otherwise (lib/rent-payments.ts).
+// A month of rent (RentMonthTiles: Housing's Rent paid, Lease & rent's Rent received): a 56 px tile with the month alone,
+// its colour the state (screen readers hear it): green paid, red not paid after its due day, blue due this month, white
+// a later month, faint otherwise (lib/rent-payments.ts).
 export const monthTileClass = (state: "paid" | "late" | "due" | "upcoming" | "none") =>
-  `flex min-h-16 w-full flex-col items-center justify-center gap-0.5 rounded-2xl px-1 text-center text-xs tabular-nums ${
+  `flex min-h-14 w-full items-center justify-center rounded-2xl px-1 text-center text-sm font-semibold capitalize ${
     {
       paid: "bg-good-soft text-on-good-soft",
       late: "bg-danger-soft text-on-danger-soft",
