@@ -88,7 +88,7 @@ export function demoData(today: string, people: Record<DemoPerson, string>): Dem
 
   // A phone number for each of the demo's people, one after another from the UK's fiction range (CONSTRAINTS.md G3).
   let phones = 100;
-  const phone = () => `+447700900${phones++}`;
+  const phone = () => `+44${7_700_900_000 + phones++}`;
 
   // Suppliers and contractors, shared by both companies.
   const supplier = (name: string, category: "bills" | "maintenance", country: string, city: string, trades: string[] = [], contact?: [string, string, string]) => {

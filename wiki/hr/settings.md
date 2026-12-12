@@ -8,7 +8,7 @@ Jedan ZIP sa svim podacima i svim prenesenim datotekama. Za svoje podatke odgovo
 2. Pritisni **Preuzmi** pokraj **Sigurnosna kopija**.
 3. ZIP čuvaj na sigurnom mjestu, izvan kunfina.
 
-> 30 dana nakon zadnje kopije nadzorna ploča pod Treba pažnju pokazuje **Napravi sigurnosnu kopiju**.
+> 30 dana nakon zadnje kopije početna stranica pod Treba pažnju pokazuje **Napravi sigurnosnu kopiju**.
 
 ## Izvoz godine za knjigovođu {#export}
 

@@ -39,7 +39,7 @@ before(async () => {
   await db().insertInto("rent_period").values({ id: randomUUID(), lease_id: ids.lease, valid_from: "2024-01-01", amount_cents: 60_000 }).execute();
   await db()
     .insertInto("tenant")
-    .values({ id: ids.tenant, lease_id: ids.lease, first_name: "Ana", last_name: "Example", email: "ana@example.com", phone: "+1 555 0100", oib: "12345678903" })
+    .values({ id: ids.tenant, lease_id: ids.lease, first_name: "Ana", last_name: "Example", email: "ana@example.com", phone: "+44 7700 900100", oib: "12345678903" })
     .execute();
 });
 after(async () => {

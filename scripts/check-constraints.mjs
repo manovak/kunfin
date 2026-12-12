@@ -92,7 +92,9 @@ for (const path of files) {
     const email = m[0].toLowerCase();
     if (!PLACEHOLDER_DOMAIN.test(email.split("@")[1]) && !placeholderEmails.has(email)) fail("G3 no real personal data", `${path}:${lineOf(body, m.index)} has an email address`);
   }
-  for (const m of body.matchAll(/\+\d{3}[ -]?\d{2}[ -]?\d{3}[ -]?\d{3,4}\b/g)) {
+  // Any grouping (+44 7700 900123, +44-7700-900-123, +447700900123): a + and 8 to 15 digits, the E.164 range. A \+ is
+  // a regular expression, not a number.
+  for (const m of body.matchAll(/(?<!\\)\+\d(?:[ -]?\d){7,14}\b/g)) {
     if (!fictionPhone.test(m[0].replace(/[ -]/g, ""))) fail("G3 no real personal data", `${path}:${lineOf(body, m.index)} has a phone number`);
   }
 }
