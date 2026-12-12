@@ -218,7 +218,7 @@ test("yearChange: a lease that started mid-year compares only the months its ten
   assert.equal(yearChange([water], "2025", "2026-11-08"), null); // nothing in 2024
 });
 
-test("utilityTiles: one tile per type with its utilities together, each Other on its own, the change from the combined bills", () => {
+test("utilityTiles: one tile per type, a tile each when a type has several (by their labels, numbered when the same), each Other on its own", () => {
   const bill = (month: string, amount_cents: number) => ({ month, amount_cents });
   const utilities = [
     { id: "e1", kind: "electricity", label: "Electricity · Grid", tenant_bill: [bill("2025-01-01", 10000), bill("2026-01-01", 12000)] },
@@ -231,12 +231,18 @@ test("utilityTiles: one tile per type with its utilities together, each Other on
   assert.deepEqual(
     tiles.map((t) => [t.key, t.label, t.total, t.change]),
     [
-      ["electricity", "Electricity", 20000, 7], // 160 against 150 in January (each utility month for month); February has no 2025 bill
+      ["e1", "Electricity · Grid", 12000, 20], // two electricity utilities: a tile each (120 against 100 in January)
+      ["e2", "Electricity", 8000, -20], // 40 against 50 in January; February has no 2025 bill
       ["water", "Water", 2000, null],
       ["o1", "Heating", 3000, null], // each Other stays its own tile, by its name
       ["o2", "Garage power", null, null],
     ],
   );
+});
+
+test("utilityTiles: two utilities of a type with the same label are numbered", () => {
+  const one = { kind: "electricity", label: "Electricity", tenant_bill: [] };
+  assert.deepEqual(utilityTiles([{ ...one, id: "a" }, { ...one, id: "b" }], "2026", "2026-11-08", (kind) => kind).map((t) => t.label), ["Electricity 1", "Electricity 2"]);
 });
 
 test("billsTotal: a 0 bill shows as an amount (kr 0.00), only no bills at all as none", () => {

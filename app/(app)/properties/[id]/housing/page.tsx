@@ -1,23 +1,22 @@
 import { notFound, redirect } from "next/navigation";
-import { DetailList } from "@/components/details";
-import { DocumentList } from "@/components/document-list";
-import { DocumentViewer } from "@/components/document-viewer";
 import { EmptyState } from "@/components/empty-state";
 import { ArrowUpRightIcon, PlusIcon } from "@/components/icons";
 import { requireMember } from "@/lib/auth";
 import { emptyHowTo } from "@/lib/empty-how-to";
 import { getDocuments, sectionDocuments } from "@/lib/documents";
-import { getHomeLease, type HomeLease } from "@/lib/housing";
+import { getHomeLease } from "@/lib/housing";
 import { messages } from "@/lib/i18n";
-import { formatAmountInput, formatDate, formatMoney, todayIso } from "@/lib/i18n/locale";
+import { todayIso } from "@/lib/i18n/locale";
 import { getProperty, getPropertyUses, paymentOf, propertyFormValues } from "@/lib/properties";
 import { buttonClass, cardClass, iconButtonClass, secondaryButtonClass, sectionTitleClass } from "@/lib/ui";
 import { propertyUseOn, tabsFor } from "@/lib/uses";
 import { LOAN_FIELDS } from "@/lib/validate";
 import { SectionEdit } from "../../section-edit";
-import { cancelHomeLease, moveOut, saveHomeLease, saveLoan } from "./actions";
-import { AgreementEdit, AgreementFacts, AgreementRentPaid, type Agreement } from "./agreement";
-import { EndAgreementDialog, HomeLeaseDialog, LoanDialog } from "./forms";
+import { saveHomeLease, saveLoan } from "./actions";
+import { type Agreement } from "./agreement";
+import { HomeLeaseDialog, LoanDialog } from "./forms";
+import { LoanHome } from "./loan-home";
+import { RentedHome } from "./rented-home";
 import { canEdit } from "@/lib/roles";
 import { titled } from "@/lib/page-title";
 
@@ -47,23 +46,13 @@ export default async function HousingPage({ params, searchParams }: PageProps<"/
   const rented = property.ownership === "rent";
   const payment = paymentOf(property);
   const withLoan = !rented && payment === "loan";
-  const money = (cents: number) => formatMoney(member.locale, cents, property.currency);
-  const date = (iso: string) => formatDate(member.locale, iso);
-  const amount = (cents: number | null) => (cents === null ? "" : formatAmountInput(member.locale, cents));
   const here = `${base}/housing`;
 
   // The agreement's documents, or the loan's (the property's own documents of that type): a list to open, the first one
   // shown beside it by itself; added and removed in Edit, or by a co-owner in Documents.
   const category = rented ? "home_lease" : "loan";
   const shown = documents.filter((d) => d.category === category && d.extra_id === null); // not a rented extra's (its card)
-  const selected = shown.find((d) => d.id === query.doc) ?? shown[0] ?? null;
   const editDocuments = sectionDocuments(shown, member, open);
-  const documentsPart = (
-    <div className="flex flex-col gap-2">
-      <h3 className={sectionTitleClass}>{t.documents}</h3>
-      <DocumentList documents={shown} locale={member.locale} canRemove={() => false} labels={td} viewHref={(d) => `${here}?doc=${d.id}`} />
-    </div>
-  );
   const cardHead = (headingId: string, title: string, subtitle: string) => (
     <div className="flex min-w-0 flex-col gap-0.5">
       <h2 id={headingId} className={sectionTitleClass}>
@@ -72,41 +61,6 @@ export default async function HousingPage({ params, searchParams }: PageProps<"/
       <p className="text-sm break-words text-muted">{subtitle}</p>
     </div>
   );
-
-  // The rental agreement (agreement.tsx, as a rented extra's on the Extras tab): its facts, its months paid and its
-  // documents, then Edit: its terms, its Rent section and documents, with End agreement… at the bottom left.
-  const agreementCard = (lease: HomeLease) => {
-    const a: Agreement = { lease, propertyId: property.id, extraId: null, currency: property.currency, member, today, here, year: query.year };
-    return (
-      <section aria-labelledby="housing-agreement" className={cardClass}>
-        {cardHead("housing-agreement", t.agreement, `${tp.ownerships.rent} · ${lease.landlord_name}`)}
-        <AgreementFacts a={a} />
-        <AgreementRentPaid a={a} canMark={canChange} />
-        {documentsPart}
-        {canChange && (
-          <div className="flex justify-end">
-            <AgreementEdit
-              a={a}
-              label={t.edit}
-              buttonClassName={secondaryButtonClass}
-              documents={editDocuments}
-              footerStart={
-                <EndAgreementDialog
-                  t={t}
-                  subtitle={lease.landlord_name}
-                  buttonClassName={secondaryButtonClass}
-                  moveOut={moveOut.bind(null, property.id, null)}
-                  cancel={cancelHomeLease.bind(null, property.id, null)}
-                  depositCents={lease.deposit_cents}
-                  initial={{ endDate: lease.end_date ?? today, returned: amount(lease.deposit_returned_cents), returnedOn: lease.deposit_returned_on ?? "" }}
-                />
-              }
-            />
-          </div>
-        )}
-      </section>
-    );
-  };
 
   // No agreement yet: Add rental agreement (its terms, rent and documents).
   const noAgreementCard = (
@@ -140,30 +94,9 @@ export default async function HousingPage({ params, searchParams }: PageProps<"/
     </section>
   );
 
-  // The loan: its figures (paid off once its end has passed), its documents, and Edit: the same loan fields as in the
-  // property's details, and its documents.
   const values = propertyFormValues(property, member.locale);
-  const loanCard = (
-    <section aria-labelledby="housing-loan" className={cardClass}>
-      {cardHead("housing-loan", t.loan, tp.ownerships.own)}
-      {property.loan_amount_cents === null && property.loan_payment_cents === null ? (
-        <p className="text-muted">{t.noLoan}</p>
-      ) : (
-        <DetailList
-          rows={[
-            [t.loanTiles.own, property.own_funds_cents === null ? null : money(property.own_funds_cents)],
-            [t.loanTiles.amount, property.loan_amount_cents === null ? null : money(property.loan_amount_cents)],
-            [t.loanTiles.payment, property.loan_payment_cents === null ? null : money(property.loan_payment_cents)],
-            [t.loanTiles.start, property.loan_start && date(property.loan_start)],
-            [t.loanTiles.end, property.loan_end && date(property.loan_end)],
-          ]}
-        />
-      )}
-      {/* Paid off: its end has passed, so its payments no longer count. */}
-      {property.loan_end && property.loan_end < today && <p className="text-sm text-muted">{t.paidOff.replace("{date}", date(property.loan_end))}</p>}
-      {documentsPart}
-      {canChange && (
-        <div className="flex justify-end">
+  // The loan's Edit: the same loan fields as in the property's details, and its documents.
+  const loanEdit = canChange && (
           <LoanDialog
             label={t.edit}
             buttonClassName={secondaryButtonClass}
@@ -175,9 +108,6 @@ export default async function HousingPage({ params, searchParams }: PageProps<"/
             initial={Object.fromEntries(LOAN_FIELDS.map((field) => [field, values[field]]))}
             documents={editDocuments}
           />
-        </div>
-      )}
-    </section>
   );
 
   // Cash or Other: how it is held, in one line (no housing costs), changed in the property's details (the arrow).
@@ -204,10 +134,15 @@ export default async function HousingPage({ params, searchParams }: PageProps<"/
     </section>
   );
 
+  // A rented home: the rent header and its agreement beside the landlord's contacts (rented-home.tsx; its documents
+  // open over the page, no viewer beside them, 12.12.2026). Otherwise its card, a loan's documents shown beside it.
+  if (rented && lease) {
+    const a: Agreement = { lease, propertyId: property.id, extraId: null, currency: property.currency, member, today, here, year: query.year };
+    return <RentedHome a={a} property={property} canChange={canChange} shown={shown} editDocuments={editDocuments} />;
+  }
+  // A loan: the same header and facts as a rented home (loan-home.tsx, 12.12.2026).
+  if (withLoan) return <LoanHome property={property} locale={member.locale} today={today} shown={shown} edit={loanEdit} />;
   return (
-    <div className="grid items-start gap-4 xl:grid-cols-2">
-      {rented ? (lease ? agreementCard(lease) : noAgreementCard) : withLoan ? loanCard : heldCard}
-      {(rented || withLoan) && <DocumentViewer document={selected} empty={td.none} labels={td} />}
-    </div>
+    <div className="grid items-start gap-4 xl:grid-cols-2">{rented ? noAgreementCard : heldCard}</div>
   );
 }

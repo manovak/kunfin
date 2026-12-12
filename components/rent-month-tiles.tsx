@@ -19,9 +19,10 @@ const monthName = (locale: Locale, month: string, style: "long" | "short") =>
     : new Intl.DateTimeFormat(intlLocale[locale], { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}T00:00:00Z`));
 const dayMonth = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;
 
-// A year's months of rent as tiles (docs/ui.md, Rent months): each the month over its state (paid on dd.mm, Not paid,
-// Due dd.mm, or "—"). For someone who may change them, a month up to 3 ahead opens its window: Paid on (today, or the
-// day it was paid) and Save; a paid one also Remove payment, which asks first. save and remove: bound to the agreement.
+// A year's months of rent as tiles (docs/ui.md, Rent months): each the month alone, its colour the state, which screen
+// readers hear (paid on dd.mm, Not paid, Due dd.mm, or "—"). For someone who may change them, a month up to 3 ahead opens
+// its window: Paid on (today, or the day it was paid) and Save; a paid one also Remove payment, which asks first. save and
+// remove: bound to the agreement.
 export function RentMonthTiles({ months, t, locale, currency, today, canMark, save, remove }: {
   months: RentMonth[];
   t: T;
@@ -32,19 +33,13 @@ export function RentMonthTiles({ months, t, locale, currency, today, canMark, sa
   save: (month: string, state: State, formData: FormData) => Promise<State>;
   remove: (month: string) => Promise<void>;
 }) {
-  // A year in two rows of six (three rows of four in a narrow card, a container query: the card can be half the page
-  // beside a document), so every tile has room for "Due 25.11" on one line.
+  // A year in two rows of six (three rows of four where the space is narrower than 288 px, a container query).
   return (
     <div className="@container">
-      <ul className="grid grid-cols-4 gap-2 @md:grid-cols-6">
+      <ul className="grid grid-cols-4 gap-2 @2xs:grid-cols-6">
         {months.map((m) => {
           const status = m.paidOn ? dayMonth(m.paidOn) : m.state === "late" ? t.notPaid : m.state === "due" || m.state === "upcoming" ? t.due.replace("{date}", dayMonth(m.dueOn)) : "—";
-          const label = (
-            <>
-              <span className="text-sm font-semibold capitalize">{monthName(locale, m.month, "short")}</span>
-              <span className="whitespace-nowrap">{status}</span>
-            </>
-          );
+          const label = monthName(locale, m.month, "short");
           const long = monthName(locale, m.month, "long");
           const said = `${long}: ${m.paidOn ? t.paidOnDate.replace("{date}", formatDate(locale, m.paidOn)) : status}`;
           return (

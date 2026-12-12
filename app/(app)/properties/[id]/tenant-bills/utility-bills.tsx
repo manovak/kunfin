@@ -32,20 +32,13 @@ export function utilitiesInYear(all: Utility[], year: string) {
 }
 
 // The cost summary's tiles of the utilities: one per type (lib/lease-rules.ts utilityTiles: two electricity bills in
-// one, each Other on its own), each with its year total ("—" without bills) and its change against last year.
+// one, each Other on its own), each with its year total and its change against last year; none without an amount that year.
 export function utilityCostTiles(utilities: Utility[], t: Messages["tenantBills"], year: string, today: string, money: (cents: number) => string): CostTile[] {
   const named = utilities.map((u) => ({ ...u, label: utilityLabel(t, u) }));
-  return utilityTiles(named, year, today, (kind) => utilityLabel(t, { kind, name: null })).map((tile) => ({
-    key: tile.key,
-    label: tile.label,
-    amount: tile.total === null ? "—" : money(tile.total),
-    cents: tile.total,
-    change: tile.change,
-  }));
+  return utilityTiles(named, year, today, (kind) => utilityLabel(t, { kind, name: null }))
+    .filter((tile) => (tile.total ?? 0) > 0)
+    .map((tile) => ({ key: tile.key, label: tile.label, amount: money(tile.total ?? 0), change: tile.change }));
 }
-
-// The cost summary shows its tiles only for two or more kinds of cost above 0 that year; else nothing under its total.
-export const showTiles = (tiles: CostTile[]) => tiles.filter((tile) => (tile.cents ?? 0) > 0).length >= 2;
 
 // "≈ €59.71 / month": the average per month so far (lib/cost-summary.ts monthlyAverage), or null with nothing to average.
 export function averageLine(amounts: Amount[], year: string, today: string, template: string, money: (cents: number) => string) {
@@ -118,10 +111,11 @@ export async function UtilityBills({ params, searchParams, tab }: {
                 buttonClassName={`${buttonClass} inline-flex shrink-0 items-center gap-2 whitespace-nowrap`}
               />
             )}
-            <YearNav years={years} year={year} href={base} label={tp.tabs["tenant-bills"]} labels={common} />
           </>
         }
-        totalLabel={t.totalYear.replace("{year}", year)}
+        yearNav={<YearNav years={years} year={year} href={base} label={tp.tabs["tenant-bills"]} labels={common} />}
+        inYear={common.inYear.replace("{year}", year)}
+        tilesTitle={common.byUtility}
         total={money(billsTotal(utilities.flatMap((u) => u.tenant_bill.filter((bill) => bill.month.startsWith(year)))) ?? 0)}
         change={yearChange(
           utilities.map((u) => u.tenant_bill),
@@ -131,7 +125,7 @@ export async function UtilityBills({ params, searchParams, tab }: {
         vs={common.vsYear.replace("{year}", String(Number(year) - 1))}
         lastYear={null}
         average={averageLine(bills, year, today, common.averagePerMonth, money)}
-        tiles={showTiles(tiles) ? tiles : []}
+        tiles={tiles}
         labels={common}
       />
       <UtilitySections property={property} member={member} year={year} firstYear={years[0]} base={base} />
@@ -152,7 +146,7 @@ export async function UtilitySections({ property, member, year, firstYear, base 
   const today = todayIso();
   const utilities = utilitiesInYear(await getUtilities(property.id), year).map((u) => {
     const bills = u.tenant_bill.filter((bill) => bill.month.startsWith(year));
-    return { ...u, label: utilityLabel(t, u), bills, total: billsTotal(bills) };
+    return { ...u, label: utilityLabel(t, u), bills };
   });
   const canChange = canEdit(member) && property.archived_at === null; // an archived property stays as it was
   const companies = canChange ? await listCompanies() : [];
@@ -193,7 +187,7 @@ export async function UtilitySections({ property, member, year, firstYear, base 
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <h3 className="font-semibold break-words">
-                {u.label} · <span className="tabular-nums">{u.total === null ? "—" : money(u.total)}</span>
+                {u.label}
               </h3>
               <p className="text-sm font-normal break-words text-muted">
                 {[

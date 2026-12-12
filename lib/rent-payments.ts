@@ -5,6 +5,9 @@ import { addMonths, inForce, onDay } from "./lease-rules.ts";
 // Rent is followed from this month on: an earlier month without a payment is never "not paid" (it came before kunfin
 // asked), though it can still be marked paid.
 export const RENT_TRACKED_FROM = "2026-11-01";
+// An agreement's rent is followed from RENT_TRACKED_FROM, or from the first month marked paid when that is earlier: a
+// gap after it is not paid, while the months before it, never entered, stay unknown (12.12.2026).
+export const rentTrackedFrom = (paidMonths: Iterable<string>) => [RENT_TRACKED_FROM, ...paidMonths].sort()[0];
 // A month can be marked paid up to this many months ahead (rent paid in advance).
 export const MONTHS_AHEAD = 3;
 
@@ -23,28 +26,38 @@ export function rentDueOn(month: string, agreement: Pick<Agreement, "start_date"
 export const isMarkableMonth = (month: unknown, today: string): month is string =>
   typeof month === "string" && /^\d{4}-(0[1-9]|1[0-2])-01$/.test(month) && month <= addMonths(today, MONTHS_AHEAD);
 
-// A year's 12 months, for the tiles: paid (on its day); late, once its due day has passed unpaid (from RENT_TRACKED_FROM,
+// A year's 12 months, for the tiles: paid (on its day); late, once its due day has passed unpaid (from rentTrackedFrom,
 // inside the agreement); due, this month's while its day is ahead; upcoming, a later month of the agreement; none
 // otherwise (outside the agreement, or before rent was followed). paid: the day each paid month was paid, by month.
 export function rentMonths(agreement: Agreement, paid: Map<string, string>, year: string, today: string): RentMonth[] {
+  return Array.from({ length: 12 }, (_, i) => rentMonth(agreement, paid, `${year}-${String(i + 1).padStart(2, "0")}-01`, today));
+}
+
+function rentMonth(agreement: Agreement, paid: Map<string, string>, month: string, today: string): RentMonth {
+  const dueOn = rentDueOn(month, agreement);
+  const inside = month >= addMonths(agreement.start_date, 0) && (agreement.end_date === null || dueOn <= agreement.end_date);
+  const paidOn = paid.get(month) ?? null;
+  const state: RentMonthState = paidOn
+    ? "paid"
+    : !inside
+      ? "none"
+      : dueOn < today
+        ? month >= rentTrackedFrom(paid.keys())
+          ? "late"
+          : "none"
+        : month === addMonths(today, 0)
+          ? "due"
+          : "upcoming";
+  return { month, dueOn, amountCents: inside ? (inForce(agreement.rents, dueOn)?.amount_cents ?? null) : null, paidOn, state, markable: isMarkableMonth(month, today) };
+}
+
+// The month the rent header speaks of: the oldest one late (from rentTrackedFrom), else this month, whatever its
+// state (due, paid, or none outside the agreement).
+export function headerMonth(agreement: Agreement, paid: Map<string, string>, today: string): RentMonth {
   const thisMonth = addMonths(today, 0);
-  const firstMonth = addMonths(agreement.start_date, 0);
-  return Array.from({ length: 12 }, (_, i) => {
-    const month = `${year}-${String(i + 1).padStart(2, "0")}-01`;
-    const dueOn = rentDueOn(month, agreement);
-    const inside = month >= firstMonth && (agreement.end_date === null || dueOn <= agreement.end_date);
-    const paidOn = paid.get(month) ?? null;
-    const state: RentMonthState = paidOn
-      ? "paid"
-      : !inside
-        ? "none"
-        : dueOn < today
-          ? month >= RENT_TRACKED_FROM
-            ? "late"
-            : "none"
-          : month === thisMonth
-            ? "due"
-            : "upcoming";
-    return { month, dueOn, amountCents: inside ? (inForce(agreement.rents, dueOn)?.amount_cents ?? null) : null, paidOn, state, markable: isMarkableMonth(month, today) };
-  });
+  for (let month = rentTrackedFrom(paid.keys()); month < thisMonth; month = addMonths(month, 1)) {
+    const m = rentMonth(agreement, paid, month, today);
+    if (m.state === "late") return m;
+  }
+  return rentMonth(agreement, paid, thisMonth, today);
 }

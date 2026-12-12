@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatPhone, parseContractor, parsePhone, phoneParts } from "./contractor-form.ts";
+import { formatPhone, parseContractor, parseLandlordContact, parsePhone, phoneParts } from "./contractor-form.ts";
 import { addressLine, byName, isPhoneCountry, isTrade } from "./contractors.ts";
 
 // Numbers are built here, not written out: CONSTRAINTS.md G3 refuses anything that looks like a real phone number
@@ -59,4 +59,17 @@ test("addressLine, byName and the guards", () => {
   assert.deepEqual(byName([{ name: "Sanja" }, { name: "Ana" }, { name: "Đuro" }], "hr").map((c) => c.name), ["Ana", "Đuro", "Sanja"]);
   assert.ok(isTrade("pool") && !isTrade("magic"));
   assert.ok(isPhoneCountry("HR") && !isPhoneCountry("US") && !isPhoneCountry("toString"));
+});
+
+test("parseLandlordContact: a name, and an optional phone (its country's way), email and web link, each checked", () => {
+  const form = (values: Record<string, string>) => new Map(Object.entries(values));
+  assert.deepEqual(parseLandlordContact(form({ name: " Customer service ", phoneCountry: "HR", phone: "099 555 0101", email: "desk@example.com", website: "example.com/support" })), {
+    ok: true,
+    value: { name: "Customer service", phone: e164("385995550101"), email: "desk@example.com", website: "https://example.com/support" },
+  });
+  assert.deepEqual(parseLandlordContact(form({ name: "Anna Berg" })), { ok: true, value: { name: "Anna Berg", phone: null, email: null, website: null } });
+  assert.deepEqual(parseLandlordContact(form({ name: "", phoneCountry: "HR", phone: "12", email: "nope", website: "not a link" })), {
+    ok: false,
+    errors: { name: "required", phone: "invalidPhone", email: "invalidEmail", website: "invalidWebsite" },
+  });
 });

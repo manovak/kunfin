@@ -30,7 +30,7 @@ async function fillCompany(rows: Rows, slug: string) {
   Object.assign(rows, {
     organization: id(), property: id(), reminder: id(), lease: id(), booking: id(), contract: id(), expense: id(), utility: id(),
     maintenance: id(), document: id(), property_use: id(), property_link: id(), home_lease: id(), tenant: id(), rent_period: id(),
-    contract_amount: id(), tenant_bill: id(), home_rent: id(), rent_payment: id(), provider: id(),
+    contract_amount: id(), tenant_bill: id(), home_rent: id(), home_lease_contact: id(), rent_payment: id(), provider: id(),
   } satisfies Rows);
   const property = rows.property;
   const q = db();
@@ -52,6 +52,7 @@ async function fillCompany(rows: Rows, slug: string) {
   await q.insertInto("contract_amount").values({ id: rows.contract_amount, contract_id: rows.contract, valid_from: "2025-01-01", amount_cents: 4500, frequency: "monthly" }).execute();
   await q.insertInto("tenant_bill").values({ id: rows.tenant_bill, utility_id: rows.utility, month: "2026-01-01", amount_cents: 2000 }).execute();
   await q.insertInto("home_rent").values({ id: rows.home_rent, home_lease_id: rows.home_lease, valid_from: "2025-01-01", amount_cents: 70000 }).execute();
+  await q.insertInto("home_lease_contact").values({ id: rows.home_lease_contact, home_lease_id: rows.home_lease, name: "Customer service" }).execute();
   await q.insertInto("rent_payment").values({ id: rows.rent_payment, lease_id: rows.lease, month: "2026-01-01", paid_on: "2026-01-03", created_by: ownerA.userId }).execute();
   await q.insertInto("provider").values({ id: rows.provider, utility_id: rows.utility, valid_from: "2025-01-01" }).execute();
 }

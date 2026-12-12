@@ -8,7 +8,13 @@ import type { Row } from "@/lib/data/rows";
 // rented extra's agreement sits on its main property too, marked with extra_id (docs/property-types-extras.md §4):
 // getHomeLease reads the property's own (extraId null) or one extra's, getExtraHomeLeases all of a property's extras'.
 export type HomeRent = Row<"home_rent">;
-export type HomeLease = Omit<Row<"home_lease">, "landlord_name"> & { landlord_name: string; home_rent: HomeRent[]; rent_payment: Pick<Row<"rent_payment">, "month" | "paid_on">[] };
+export type HomeContact = Row<"home_lease_contact">;
+export type HomeLease = Omit<Row<"home_lease">, "landlord_name"> & {
+  landlord_name: string;
+  home_rent: HomeRent[];
+  rent_payment: Pick<Row<"rent_payment">, "month" | "paid_on">[];
+  home_lease_contact: HomeContact[];
+};
 
 // The agreement runs until its end date has passed (empty: until further notice).
 export const agreementRuns = (lease: { end_date: string | null }, today: string) => lease.end_date === null || lease.end_date >= today;

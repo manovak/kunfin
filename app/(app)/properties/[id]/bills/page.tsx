@@ -19,7 +19,7 @@ import { getDocuments, sectionDocuments, type DocumentRow } from "@/lib/document
 import { messages } from "@/lib/i18n";
 import type { Messages } from "@/lib/i18n/en";
 import { formatAmountInput, formatDate, formatMoney, formatMonth, formatShortMonth, monthNames, todayIso, type Locale } from "@/lib/i18n/locale";
-import { addMonths, billAhead, costChangeMonths, costEnded, costEndsOn, costLastMonths, costStartMonths, fixedTotals, inForce, pickYear, removableAmounts, sameDayIn } from "@/lib/lease-rules";
+import { addMonths, billAhead, costChangeMonths, costEnded, costEndsOn, costLastMonths, costStartMonths, inForce, pickYear, removableAmounts, sameDayIn } from "@/lib/lease-rules";
 import { extraTag, forChips, forOptions, typeName } from "@/lib/extras";
 import { getExtraParts, getFirstYear, getProperty, getPropertyUses } from "@/lib/properties";
 import { currentProviderLine, providerMonths, providerOn, providerRows } from "@/lib/providers";
@@ -28,7 +28,7 @@ import { countedSoFar, dueItems, removalChange } from "@/lib/result";
 import { cardClass, cardHeaderClass, menuItemClass, sectionTitleClass, smallButtonClass, textLinkClass } from "@/lib/ui";
 import { propertyUseOn, utilityPayer } from "@/lib/uses";
 import { OWNER_COST_KINDS, REPEATS } from "@/lib/validate";
-import { AddUtility, averageLine, showTiles, UtilitySections, utilitiesInYear, utilityCostTiles } from "../tenant-bills/utility-bills";
+import { AddUtility, averageLine, UtilitySections, utilitiesInYear, utilityCostTiles } from "../tenant-bills/utility-bills";
 import { changeCostAmount, correctCostAmount, removeCostAmount } from "./actions";
 import { AmountHistory, ExpenseDialog, FixedCostDialog } from "./forms";
 import { canEdit } from "@/lib/roles";
@@ -208,7 +208,6 @@ export default async function BillsPage({ params, searchParams }: PageProps<"/pr
   const money = (cents: number) => formatMoney(member.locale, cents, property.currency);
   const running = contracts.filter((c) => !costEnded(c, today));
   const ended = contracts.filter((c) => costEnded(c, today));
-  const totals = fixedTotals(running, today);
   const receiptsOf = (expenseId: string) => documents.filter((d) => d.expense_id === expenseId);
   const chips = (receipts: DocumentRow[]) => <DocumentChips documents={receipts} canRemove={() => false} labels={td} />;
   const fixedCost = (cost: Contract) => (
@@ -264,9 +263,11 @@ export default async function BillsPage({ params, searchParams }: PageProps<"/pr
   const compared = costChanges({ utilities: ownBills, fixed, oneOff }, year, today);
   const amounts = [...ownBills.flat(), ...fixed, ...oneOff];
   const tiles: CostTile[] = [
-    ...utilityCostTiles(ownUtilities, tb, year, today, money),
-    ...(fixedCosts > 0 ? [{ key: "fixed", label: t.fixed, amount: money(fixedCosts), cents: fixedCosts, change: compared.fixed }] : []),
-    ...(yearTotal > 0 ? [{ key: "one-off", label: t.oneOff, amount: money(yearTotal), cents: yearTotal, change: compared.oneOff }] : []),
+    // A rental's utilities are the tenant's (Tenant bills): only fixed and one-off costs here. A kind with nothing that
+    // year has no tile.
+    ...(merged ? utilityCostTiles(ownUtilities, tb, year, today, money) : []),
+    ...(fixedCosts > 0 ? [{ key: "fixed", label: t.fixed, amount: money(fixedCosts), change: compared.fixed }] : []),
+    ...(yearTotal > 0 ? [{ key: "one-off", label: t.oneOff, amount: money(yearTotal), change: compared.oneOff }] : []),
   ];
   const partial = compared.lastYear.kind === "partial" ? compared.lastYear : null;
   const lastYearNote =
@@ -292,7 +293,7 @@ export default async function BillsPage({ params, searchParams }: PageProps<"/pr
   );
   const summary = (
     <CostSummary
-      title={t.yearCosts.replace("{year}", year)}
+      title={t.costs}
       subtitle={subtitle}
       actions={
         <>
@@ -303,16 +304,17 @@ export default async function BillsPage({ params, searchParams }: PageProps<"/pr
               {addOneOff(t.addMenu.oneOff, menuItemClass)}
             </AddMenu>
           )}
-          <YearNav years={years} year={year} href={base} label={merged ? tprop.tabs.billsUtilities : tprop.tabs.bills} labels={common} />
         </>
       }
-      totalLabel={t.totalYear.replace("{year}", year)}
+      yearNav={<YearNav years={years} year={year} href={base} label={merged ? tprop.tabs.billsUtilities : tprop.tabs.bills} labels={common} />}
+      inYear={common.inYear.replace("{year}", year)}
+      tilesTitle={common.byKind}
       total={money(utilityCosts + fixedCosts + yearTotal)}
       change={compared.total}
       vs={common.vsYear.replace("{year}", previous)}
       lastYear={lastYearNote || null}
       average={averageLine(amounts, year, today, common.averagePerMonth, money)}
-      tiles={merged && showTiles(tiles) ? tiles : []}
+      tiles={tiles}
       labels={common}
     />
   );
@@ -320,14 +322,11 @@ export default async function BillsPage({ params, searchParams }: PageProps<"/pr
   const cards = (
     <div className="grid items-start gap-4 xl:grid-cols-2">
       <section aria-labelledby="fixed-costs" className={cardClass}>
+        {/* Its year total is the cost summary's tile (12.12.2026). */}
         <div className={cardHeaderClass}>
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <h2 id="fixed-costs" className={sectionTitleClass}>
-              {t.fixed}
-            </h2>
-            {/* Left out when the summary above already says it: fixed costs are the year's only costs. */}
-            {totals.year > 0 && totals.year !== utilityCosts + fixedCosts + yearTotal && <p className="text-sm text-muted tabular-nums">{t.fixedTotal.replace("{month}", money(totals.month)).replace("{year}", money(totals.year))}</p>}
-          </div>
+          <h2 id="fixed-costs" className={sectionTitleClass}>
+            {t.fixed}
+          </h2>
         </div>
         {running.length === 0 && <EmptyState text={t.noFixed} help={await emptyHowTo("fixedCost")} action={changes && addFixed(t.addFixed, textLinkClass)} />}
         {running.length > 0 && <ul className="flex flex-col gap-2">{running.map(fixedCost)}</ul>}
@@ -340,14 +339,11 @@ export default async function BillsPage({ params, searchParams }: PageProps<"/pr
       </section>
 
       <section aria-labelledby="one-off-costs" className={cardClass}>
-        {/* The year shown and + Add are the cost summary's. */}
+        {/* The year shown, its total and + Add are the cost summary's. */}
         <div className={cardHeaderClass}>
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <h2 id="one-off-costs" className={sectionTitleClass}>
-              {t.oneOff}
-            </h2>
-            {shown.length > 0 && <p className="text-sm text-muted tabular-nums">{t.oneOffTotal.replace("{amount}", money(yearTotal)).replace("{year}", year)}</p>}
-          </div>
+          <h2 id="one-off-costs" className={sectionTitleClass}>
+            {t.oneOff}
+          </h2>
         </div>
         {shown.length === 0 && <EmptyState text={t.noOneOff.replace("{year}", year)} help={await emptyHowTo("oneOff")} action={changes && addOneOff(t.addOneOff, textLinkClass)} />}
         {shown.length > 0 && (

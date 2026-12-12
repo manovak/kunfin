@@ -3,7 +3,7 @@ import Link from "next/link";
 import { BuildingIcon } from "@/components/icons";
 import { CostKinds, type KindView } from "@/components/cost-kinds";
 import { YearChange } from "@/components/year-change";
-import { photoCardClass, tagClass, textLinkClass, useTagClass } from "@/lib/ui";
+import { figureClass, photoCardClass, tagClass, textLinkClass, useTagClass } from "@/lib/ui";
 
 // The Dashboard's home card (dashboard v2) and the pieces the rentals timeline shares with it. Amounts come formatted,
 // in the viewer's currency (money-rows.tsx).
@@ -88,12 +88,12 @@ export function HomeCard({ home, full, labels }: { home: HomeView; full: boolean
         <span className={useTagClass(true)}>{home.tag}</span>
         <PhotoName photo={home.photo} />
       </div>
-      <div className={`flex min-w-0 flex-1 flex-col p-5 ${full ? "gap-4" : "gap-3"}`}>
+      <div className={`@container flex min-w-0 flex-1 flex-col p-5 ${full ? "gap-4" : "gap-3"}`}>
         {/* As on a property's page (MoneyHero): the change on the right, its "vs" on the pace's line; View all above it. */}
         <div className="flex items-stretch justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-1">
             <p className="text-sm text-muted">{labels.costsSoFar}</p>
-            <p className="text-3xl font-bold text-brand tabular-nums">{home.costs}</p>
+            <p className={figureClass()}>{home.costs}</p>
             {full && <p className="text-sm text-muted">{home.pace}</p>}
           </div>
           <div className="flex shrink-0 flex-col items-end justify-between gap-2 text-sm">

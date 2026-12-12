@@ -32,6 +32,9 @@ Every field that holds, or may hold, data about a person. A new one is added her
 | `invitation.email` | The email someone is invited with | Yes | Their sign-in; kept until the invite is used, cancelled or runs out, removed 30 days later (owner-approved, 16.11.2026) |
 | `invitation.name` | The name an invite suggests | Yes | Prefilled when they join; removed with the invite |
 | `home_lease.landlord_name` | Who the owners rent their home from | Yes, when the landlord is a person | Names the home's rental agreement on Housing (owner-approved with the property-uses design, 30.10.2026) |
+| `home_lease_contact.name` | A rented home's landlord contact: a person or a desk ("Customer service") | Yes, when it is a person | Who to reach about the home, on Housing (owner-approved, 12.12.2026) |
+| `home_lease_contact.phone` | Their phone (optional, international form) | Yes | Same; tap to call |
+| `home_lease_contact.email` | Their email (optional) | Yes | Same; tap to write |
 | `booking.guest_name` | The main guest of a short-term booking, as typed (for example "Anna L.") | Yes | Recognises the booking; removed for real 2 years after check-out by a nightly job, the booking stays (owner-approved, 31.10.2026) |
 | `booking.name_removed_at` | When the guest's name was removed | No (a date) | Shows "Guest (name removed)" instead of an empty name |
 | `property.street` | The property's street | Not on its own; with a lease it is where the tenant lives | The property's address |

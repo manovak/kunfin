@@ -80,3 +80,22 @@ export function parseContractor(form: { get(name: string): unknown; getAll(name:
     contacts,
   } as const;
 }
+
+// A landlord's contact on a rented home (Housing, 12.12.2026): a contractor contact's fields and checks, with a web link
+// (a support page) in place of a role. phoneCountry: the prefix picked beside the phone.
+export function parseLandlordContact(form: { get(name: string): unknown }):
+  | { ok: true; value: { name: string; phone: string | null; email: string | null; website: string | null } }
+  | { ok: false; errors: Partial<Record<"name" | "phone" | "email" | "website", ContractorError>> } {
+  const errors: Partial<Record<"name" | "phone" | "email" | "website", ContractorError>> = {};
+  const name = text(form.get("name"));
+  if (!name) errors.name = "required";
+  else if (name.length > 200) errors.name = "tooLong";
+  const phone = parsePhone(text(form.get("phoneCountry")), text(form.get("phone")));
+  if (phone === "invalid") errors.phone = "invalidPhone";
+  const email = optional(form.get("email"));
+  if (email && (email.length > 254 || !EMAIL.test(email))) errors.email = "invalidEmail";
+  const website = parseWebsite(form.get("website"));
+  if (website === "invalid") errors.website = "invalidWebsite";
+  if (Object.keys(errors).length > 0 || phone === "invalid" || website === "invalid") return { ok: false, errors };
+  return { ok: true, value: { name, phone, email, website } };
+}

@@ -118,6 +118,7 @@ const PATHS = {
   contract_amount: [{ column: "contract_id", table: "contract" }],
   tenant_bill: [{ column: "utility_id", table: "utility" }],
   home_rent: [{ column: "home_lease_id", table: "home_lease" }],
+  home_lease_contact: [{ column: "home_lease_id", table: "home_lease" }],
   rent_payment: [
     { column: "lease_id", table: "lease" },
     { column: "home_lease_id", table: "home_lease" },

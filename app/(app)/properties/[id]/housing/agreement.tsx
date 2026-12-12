@@ -71,7 +71,7 @@ export function AgreementFacts({ a }: { a: Agreement }) {
 
 // Rent paid (docs/ui.md, Rent months): a year's months as tiles, from the agreement's first year to 3 months ahead; a
 // tap on one marks it paid (or corrects or removes its payment) for owners and editors (canMark).
-export function AgreementRentPaid({ a, canMark }: { a: Agreement; canMark: boolean }) {
+export function AgreementRentPaid({ a, canMark, headingClass = sectionTitleClass }: { a: Agreement; canMark: boolean; headingClass?: string }) {
   const { housing: t, common } = messages(a.member.locale);
   const { lease, today } = a;
   const { years, year } = pickYear([], today, a.year, lease.start_date.slice(0, 4), addMonths(today, MONTHS_AHEAD).slice(0, 4));
@@ -79,7 +79,7 @@ export function AgreementRentPaid({ a, canMark }: { a: Agreement; canMark: boole
   return (
     <div className="flex flex-col gap-3">
       <div className={cardHeaderClass}>
-        <h3 className={sectionTitleClass}>{t.rentPaid.title}</h3>
+        <h3 className={headingClass}>{t.rentPaid.title}</h3>
         <YearNav years={years} year={year} href={a.here} label={t.rentPaid.title} labels={common} />
       </div>
       <RentMonthTiles

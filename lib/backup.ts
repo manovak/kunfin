@@ -13,6 +13,7 @@ export const BACKUP_TABLES = [
   "property_link",
   "home_lease",
   "home_rent",
+  "home_lease_contact",
   "booking",
   "lease",
   "tenant",

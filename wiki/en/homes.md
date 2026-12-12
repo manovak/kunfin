@@ -10,15 +10,19 @@ For a home you rent from someone: the landlord, the dates and the rent.
 4. Tap the day the rent is due, then the monthly rent and the deposit.
 5. Add the signed agreement under **Documents** and press **Save**.
 
+- Under **Landlord's contacts**, press **Add contact** for each person or desk: a name, and a phone, email or website.
+
 > The rent counts as a cost in full on its due day each month, and Needs attention reminds you from 30 days before.
 
 ## Tick off rent you paid {#rent-paid}
 
 Keep track of which months of your own rent are paid.
 
-1. Open the home's **Housing** tab. Under **Rent paid**, each month of the year is a tile.
-2. Click the month and fill in the day you paid it (today by default).
-3. Press **Save**. The tile turns green with that day.
+1. Open the home's **Housing** tab. At the top, **Mark this month paid** marks this month's rent paid today.
+2. For another month: under **Rent paid** (on the right; under the rent on a phone), click its tile and fill in the day you paid it (today by default).
+3. Press **Save**. The tile turns green.
+
+- A month whose due day has passed unpaid turns red, and the line under the rent says how many days late it is.
 
 - On the Dashboard, **Rent due** shows the rent until it is ticked; **Done** there marks it paid today.
 - Ticked the wrong month? Click it and press **Remove payment**.
@@ -50,6 +54,6 @@ A loan's monthly payment counts as a home's housing cost.
 
 1. Open the property's Edit (**Settings → Properties**) and **Change** on **How you got it**.
 2. Pick **Loan**, and fill in the loan, its monthly payment, its start and its end.
-3. Press **Save**. The **Housing** tab shows the loan, with its documents.
+3. Press **Save**. The **Housing** tab shows the monthly payment, when the loan is paid off and how far along it is, with its documents.
 
 > Once the end has passed the loan shows **Paid off**, and its payments no longer count.

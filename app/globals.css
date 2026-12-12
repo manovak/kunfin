@@ -85,7 +85,7 @@ html[data-demo] {
   --control: light-dark(#cbd5e1, #3d424a); /* field borders, one step stronger than line */
   --primary: light-dark(#0f172a, #f1f3f5); /* buttons: near-black, inverted in dark */
   --on-primary: light-dark(#ffffff, #111214);
-  --brand: light-dark(#1e3a8a, #93b4ff); /* cobalt for data: today, rented, the result, a selection */
+  --brand: light-dark(#1e3a8a, #93b4ff); /* cobalt for data: today, rented, a selection, links, charts and every main figure (figureClass) */
   --on-brand: light-dark(#ffffff, #0b1530);
   --brand-soft: light-dark(#dbe5fb, #1b2747);
   --on-brand-soft: light-dark(#1e3a8a, #bcd0ff);

@@ -2,7 +2,19 @@
 
 import { revalidatePath } from "next/cache";
 import { requireEditor, requireOwner } from "@/lib/auth";
-import { addHomeLease, addHomeRent, correctHomeRent as correctRent, markHomeRentPaid, removeHomeRent as removeRent, unmarkHomeRentPaid, updateHomeLease } from "@/lib/data/housing";
+import { parseLandlordContact, type ContractorError } from "@/lib/contractor-form";
+import {
+  addHomeContact,
+  addHomeLease,
+  addHomeRent,
+  correctHomeRent as correctRent,
+  markHomeRentPaid,
+  removeHomeContact,
+  removeHomeRent as removeRent,
+  unmarkHomeRentPaid,
+  updateHomeContact,
+  updateHomeLease,
+} from "@/lib/data/housing";
 import { updateProperty } from "@/lib/data/property-writes";
 import { getHomeLease } from "@/lib/housing";
 import { todayIso } from "@/lib/i18n/locale";
@@ -177,5 +189,27 @@ export async function markRentPaid(homeLeaseId: string, month: string) {
   const today = todayIso();
   if (!isMarkableMonth(month, today)) return;
   await markHomeRentPaid({ userId: member.id }, homeLeaseId, month, today, true);
+  revalidatePath("/", "layout");
+}
+
+// The landlord's contacts on the home's own agreement (Housing): added or changed (contactId) by owners and editors,
+// each checked as a contractor's contact is (lib/contractor-form.ts parseLandlordContact).
+export type ContactFormState = { done?: boolean; failed?: boolean; errors?: Partial<Record<"name" | "phone" | "email" | "website", ContractorError>>; values?: Record<string, string> };
+export async function saveLandlordContact(propertyId: string, contactId: string | null, _state: ContactFormState, formData: FormData): Promise<ContactFormState> {
+  const values = typed(formData, ["name", "phoneCountry", "phone", "email", "website"]);
+  const parsed = parseLandlordContact(formData);
+  if (!parsed.ok) return { errors: parsed.errors, ...values };
+  const home = await openHome(propertyId);
+  const lease = home && (await getHomeLease(propertyId, null));
+  if (!lease) return { failed: true, ...values };
+  const done = await attempt(() => (contactId ? updateHomeContact(home.actor, contactId, parsed.value) : addHomeContact(home.actor, lease.id, parsed.value)));
+  return done ? saved() : { failed: true, ...values };
+}
+
+// Remove contact (its Edit window's Remove, which asks first).
+export async function removeLandlordContact(propertyId: string, contactId: string) {
+  const home = await openHome(propertyId);
+  if (!home) return;
+  await removeHomeContact(home.actor, contactId);
   revalidatePath("/", "layout");
 }
