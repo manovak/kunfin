@@ -14,17 +14,17 @@ import { countBadgeClass, countDotClass, menuItemClass, menuRuleClass, phoneCard
 // the list of your companies (the browser's popover, company-switch in globals.css: as wide as the card, under it),
 // alphabetically, each with its number of properties, a red count of what is late or due within 7 days there, and a tick
 // on the one you are in; then Manage companies (Settings → Companies) for an owner of any company. A red dot on the card's
-// tile when another company has a count. With one company and nothing to manage, just the card, no menu.
-// phone: a pill at the top of Dashboard and Properties, only with two companies or more (the sidebar is hidden there).
+// tile when another company has a count. Only with two companies or more: with one, the menu starts with Search
+// (Manage companies stays in Settings → Companies).
+// phone: a pill at the top of Dashboard and Properties (the sidebar is hidden there).
 export async function CompanySwitch({ t, locale, phone = false }: { t: Messages; locale: Locale; phone?: boolean }) {
   const [all, current, reach] = await Promise.all([listOrganizations(), getOrganization(), getReach()]);
   const companies = all.filter((c) => !c.archived_at); // an archived company is in Settings → Companies only
+  if (companies.length < 2) return null;
   const [counts, properties] = await Promise.all([
     Promise.all(companies.map((c) => (c.id === current.id ? 0 : countNeedsYou(c.id)))),
     Promise.all(companies.map(async (c) => (await listCompanyProperties(c.id)).filter((p) => !p.archived_at).length)),
   ]);
-  const several = companies.length > 1;
-  if (phone && !several) return null;
   const elsewhere = counts.some((n) => n > 0);
   const name = current.name || APP_NAME;
   const tile = (
@@ -40,14 +40,6 @@ export async function CompanySwitch({ t, locale, phone = false }: { t: Messages;
       {elsewhere && <span className="sr-only">, {t.nav.otherNeedsYou}</span>}
     </span>
   );
-  if (!several && !reach.owns) {
-    return (
-      <div className={`${sideCardClass} cursor-default hover:bg-surface`}>
-        {tile}
-        {label}
-      </div>
-    );
-  }
   const id = phone ? "company-phone" : "company-switch";
   return (
     <>
