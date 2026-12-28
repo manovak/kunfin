@@ -1,5 +1,14 @@
 # What's new
 
+## 1.0.2 · 28.12.2026 {#1-0-2}
+
+Two-step sign-in: a code from your phone as well as your password, so a stolen password alone gets no one in.
+
+- **Turn it on** in **Settings → My account**: scan the QR code with an authenticator app, type its code and save your 10 backup codes: see [Turn on two-step sign-in](/help/getting-started/two-step).
+- **Signing in:** after your password, the 6-digit code from the app, or a backup code if your phone is lost. You then stay signed in on that device for 30 days.
+- **Lost phone and codes:** an administrator turns it off for you in **Settings → Members**: see [Turn off someone's two-step sign-in](/help/people/two-step-off). The only administrator uses the setup code instead.
+- It is optional: nothing changes until you turn it on.
+
 ## 1.0.1 · 12.12.2026 {#1-0-1}
 
 Lease & rent and Housing share one new look, and the money pages show more at a glance.

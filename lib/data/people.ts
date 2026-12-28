@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { db } from "../db/client.ts";
 import { companiesFor, refuseInDemo, roleIn, type Actor, type Role } from "./access.ts";
-import { createLogin, deleteLogin, tokenHash } from "./auth.ts";
+import { createLogin, deleteLogin, passwordIsRight, tokenHash, turnOffTwoStepFor } from "./auth.ts";
 
 // People (Settings → Members, /join): who is in kunfin, their roles, invites and sign-in links. The rules the Postgres
 // version kept (create_invitation, set_admin, remove_member, membership_rules): owners invite to and give roles in the
@@ -34,7 +34,8 @@ export function inviteRoles(raw: unknown): InviteRole[] {
     : [];
 }
 
-export type DirectoryRow = { user_id: string; display_name: string; email: string; is_admin: boolean; last_active: Date | null };
+// two_step: whether their sign-in asks for a code (an administrator can turn it off in their Edit).
+export type DirectoryRow = { user_id: string; display_name: string; email: string; is_admin: boolean; two_step: boolean; last_active: Date | null };
 
 // The people an owner sees in Members: an administrator sees everyone; an owner sees the administrators, themselves
 // and whoever has a role in a company they own. Nobody for someone who owns no company. Administrators first, by name.
@@ -45,7 +46,7 @@ export async function directory(actor: Actor): Promise<DirectoryRow[]> {
   const rows = await db()
     .selectFrom("member")
     .innerJoin("auth_user", "auth_user.id", "member.user_id")
-    .select(["member.user_id", "member.display_name", "auth_user.email", "member.is_admin"])
+    .select(["member.user_id", "member.display_name", "auth_user.email", "member.is_admin", "auth_user.two_factor_enabled as two_step"])
     .where("member.removed_at", "is", null)
     .orderBy("member.is_admin", "desc")
     .orderBy("member.display_name")
@@ -56,7 +57,7 @@ export async function directory(actor: Actor): Promise<DirectoryRow[]> {
   const active = ids.length
     ? await db().selectFrom("auth_session").select("user_id").select((eb) => eb.fn.max("updated_at").as("last")).where("user_id", "in", ids).groupBy("user_id").execute()
     : [];
-  return seen.map((r) => ({ ...r, last_active: (active.find((a) => a.user_id === r.user_id)?.last as Date | undefined) ?? null }));
+  return seen.map((r) => ({ ...r, two_step: Boolean(r.two_step), last_active: (active.find((a) => a.user_id === r.user_id)?.last as Date | undefined) ?? null }));
 }
 
 // The roles in the companies the actor owns (Members' grid).
@@ -182,6 +183,19 @@ export async function cancelInvite(actor: Actor, invitationId: string): Promise<
   refuseInDemo();
   if (!(await mayManageInvite(actor, invitationId, false))) return { error: "notAllowed" };
   await db().updateTable("invitation").set({ cancelled_at: new Date() }).where("id", "=", invitationId).execute();
+  return {};
+}
+
+// Turn off someone's two-step sign-in when they lost their phone and their backup codes (administrators, never for
+// themselves, who use My account): their own password first, as the person would type theirs. They then sign in with
+// their password and see in My account who turned it off.
+export async function turnOffTwoStep(actor: Actor, userId: string, password: string): Promise<{ error?: PeopleError | "password" }> {
+  refuseInDemo();
+  if (!(await isAdmin(actor)) || userId === actor.userId) return { error: "notAllowed" };
+  const target = await db().selectFrom("member").select("user_id").where("user_id", "=", userId).where("removed_at", "is", null).executeTakeFirst();
+  if (!target) return { error: "failed" };
+  if (!(await passwordIsRight(actor.userId, password))) return { error: "password" };
+  await turnOffTwoStepFor(userId, actor.userId);
   return {};
 }
 

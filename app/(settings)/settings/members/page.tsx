@@ -30,6 +30,7 @@ import { SettingsTitle } from "../menu";
 import { cancelInvite, newInviteLink, newSignInLink, removeMember, setAdmin, type RoleError } from "./actions";
 import { AccessGrid } from "./access-grid";
 import { CopyNewLink, InviteDialog } from "./invite-dialog";
+import { TurnOffTheirTwoStep } from "./two-step-off";
 import { titled } from "@/lib/page-title";
 
 export const generateMetadata = titled((t) => t.settings.sections.members);
@@ -99,7 +100,7 @@ export default async function MembersPage({ searchParams }: PageProps<"/settings
   // An administrator's Edit on someone else (docs/ui.md, One Edit per item): a settings list (Administrator with Make or
   // Remove, which asks first; their roles in words; Password with Copy sign-in link), Remove user bottom left (asks
   // first) and Done; nothing to save.
-  const more = (p: { user_id: string; display_name: string; email: string; is_admin: boolean }) =>
+  const more = (p: { user_id: string; display_name: string; email: string; is_admin: boolean; two_step: boolean }) =>
     member.isAdmin && p.user_id !== member.id ? (
       demo ? (
         <LockedButton label={common.edit} className={smallButtonClass} />
@@ -149,6 +150,15 @@ export default async function MembersPage({ searchParams }: PageProps<"/settings
               <span className="block text-sm text-muted">{m.signIn.hint}</span>
             </span>
             <CopyNewLink make={newSignInLink.bind(null, p.user_id)} label={m.signIn.copy} copiedLabel={m.copied} failedLabel={m.signIn.failed} />
+          </div>
+          {/* Lost their phone and backup codes: turn their two-step sign-in off (their password then gets them in). */}
+          <div className={settingRowClass}>
+            <span className={settingLabelAboveClass}>{m.twoStep.label}</span>
+            <span className="min-w-0 flex-1 basis-48">
+              <span className="font-semibold">{p.two_step ? m.twoStep.on : m.twoStep.off}</span>
+              <span className="block text-sm text-muted">{p.two_step ? m.twoStep.onHint : m.twoStep.offHint}</span>
+            </span>
+            {p.two_step && <TurnOffTheirTwoStep t={t} m={m} cancel={common.cancel} userId={p.user_id} name={nameOf(p)} />}
           </div>
         </div>
         <DialogDone done={m.done} />

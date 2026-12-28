@@ -5,7 +5,7 @@ import { getSession } from "@/lib/auth";
 import { isDemo } from "@/lib/demo";
 import { DEMO_LOGINS, DEMO_PASSWORD } from "@/lib/demo-data";
 import { browserLocale, messages } from "@/lib/i18n";
-import { buttonClass, cardClass, noteClass, pageTitleClass, secondaryButtonClass, sectionTitleClass } from "@/lib/ui";
+import { buttonClass, cardClass, noteClass, secondaryButtonClass, sectionTitleClass } from "@/lib/ui";
 import { signInDemo } from "./actions";
 import { LoginForm } from "./login-form";
 import { titled } from "@/lib/page-title";
@@ -23,23 +23,24 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-6 p-4">
       <KunfinLogo className="h-8" />
-      <div className={`${cardClass} w-full max-w-sm`}>
-        <div className="flex flex-col gap-1">
-          <h1 className={pageTitleClass}>{t.login.title}</h1>
-          {process.env.ORG_NAME && <p className="text-muted">{process.env.ORG_NAME}</p>}
-        </div>
-        {deleted && (
-          <p role="status" className={noteClass}>
-            {t.login.accountDeleted}
-          </p>
-        )}
-        {changed && (
-          <p role="status" className={noteClass}>
-            {t.login.passwordChanged}
-          </p>
-        )}
-        <LoginForm t={t.login} />
-      </div>
+      <LoginForm
+        t={t.login}
+        heading={
+          <>
+            {process.env.ORG_NAME && <p className="text-muted">{process.env.ORG_NAME}</p>}
+            {deleted && (
+              <p role="status" className={`${noteClass} mt-3`}>
+                {t.login.accountDeleted}
+              </p>
+            )}
+            {changed && (
+              <p role="status" className={`${noteClass} mt-3`}>
+                {t.login.passwordChanged}
+              </p>
+            )}
+          </>
+        }
+      />
       {isDemo() && (
         <section aria-labelledby="demo" className={`${cardClass} w-full max-w-sm`}>
           <div className="flex flex-col gap-1">

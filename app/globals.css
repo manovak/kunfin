@@ -129,6 +129,9 @@ html[data-demo] {
   --ring: light-dark(transparent, #2d3136);
   --shade: light-dark(#0f172a, #0a0b0d); /* the property photo's scrim, and its ground when there is no photo */
   --on-photo: light-dark(#ffffff, #ffffff); /* text on the photo, in both themes */
+  /* A QR code (two-step sign-in): dark squares on white in both themes, the way every camera reads it. */
+  --qr-paper: light-dark(#ffffff, #ffffff);
+  --qr-ink: light-dark(#0f172a, #0f172a);
 }
 :root[data-theme="light"] {
   color-scheme: light;
@@ -140,6 +143,8 @@ html[data-demo] {
 @theme inline {
   /* The pages' widest (max-w-page): on a wide screen the content stays centred and readable instead of stretching. */
   --container-page: 105rem;
+  --color-qr-paper: var(--qr-paper);
+  --color-qr-ink: var(--qr-ink);
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);

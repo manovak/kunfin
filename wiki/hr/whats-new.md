@@ -1,5 +1,14 @@
 # Što je novo
 
+## 1.0.2 · 28.12.2026 {#1-0-2}
+
+Prijava u dva koraka: uz lozinku i kôd s mobitela, pa sama ukradena lozinka nikoga ne pušta unutra.
+
+- **Uključi je** u **Postavke → Moj račun**: skeniraj QR kôd aplikacijom za autentifikaciju, upiši njezin kôd i spremi svojih 10 rezervnih kodova: vidi [Uključivanje prijave u dva koraka](/help/getting-started/two-step).
+- **Prijava:** nakon lozinke kôd od 6 znamenki iz aplikacije, ili rezervni kôd ako je mobitel izgubljen. Na tom uređaju tada ostaješ prijavljen 30 dana.
+- **Izgubljeni mobitel i kodovi:** administrator ti je isključuje u **Postavke → Članovi**: vidi [Isključivanje nečije prijave u dva koraka](/help/people/two-step-off). Jedini administrator umjesto toga koristi kôd za postavljanje.
+- Nije obavezna: ništa se ne mijenja dok je ne uključiš.
+
 ## 1.0.1 · 12.12.2026 {#1-0-1}
 
 Najam i najamnina te Stanovanje dobili su isti novi izgled, a stranice s novcem pokazuju više na prvi pogled.

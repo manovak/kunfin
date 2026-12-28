@@ -20,6 +20,18 @@ kunfin sends no email, so an administrator gives them a link to choose a new pas
 - Their other devices are signed out; there they sign in with the new password.
 - A new link replaces the old one. Only administrators can make one, and not for themselves: they use **Change password** in **Settings → My account**.
 
+## Turn off someone's two-step sign-in {#two-step-off}
+
+Someone lost their phone and their backup codes: an administrator turns their two-step sign-in off.
+
+1. Call them first, to make sure it's really them asking.
+2. Open **Settings → Members** and press **Edit** on their row.
+3. Next to **Two-step sign-in**, press **Turn off**, type your own password and press **Turn off** again.
+4. Tell them: they sign in with their password, and can turn it on again with their new phone in **Settings → My account**.
+
+- Their My account shows who turned it off and when.
+- Only administrators can do this, and not for themselves: they use **Turn off** in **Settings → My account**, or the setup code when they can't sign in.
+
 ## Roles: who can do what {#roles}
 
 Each person has a role in each company.

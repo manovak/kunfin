@@ -69,13 +69,14 @@ export function demoData(today: string, people: Record<DemoPerson, string>): Dem
   const cs = id();
   t.organization.push(
     { id: mm, name: "Mare & Monti Properties", slug: "mare-monti", time_zone: "Europe/Zagreb" },
-    { id: nl, name: "Nordlys Holding", slug: "nordlys-holding", time_zone: "Europe/Stockholm" },
+    { id: nl, name: "Fjordglim Holding", slug: "fjordglim-holding", time_zone: "Europe/Stockholm" },
     { id: cs, name: "Casa Serena", slug: "casa-serena", time_zone: "Europe/Rome" },
   );
   const hidden = at(today); // the first-week checklist is hidden: the demo is already full
   const last: Record<DemoPerson, string> = { admin: mm, owner: nl, editor: mm, viewer: mm };
   for (const login of DEMO_LOGINS) {
-    t.member.push({ user_id: people[login.person], display_name: login.name, is_admin: login.person === "admin", last_company_id: last[login.person], getting_started_hidden_at: hidden });
+    // theme: the demo opens in the light look whatever the device says; anyone can switch in Settings → My account.
+    t.member.push({ user_id: people[login.person], display_name: login.name, is_admin: login.person === "admin", last_company_id: last[login.person], getting_started_hidden_at: hidden, theme: "light" });
   }
   const memberships: DemoData["memberships"] = [
     { organization_id: nl, user_id: people.owner, role: "owner" },
@@ -287,7 +288,7 @@ export function demoData(today: string, people: Record<DemoPerson, string>): Dem
   cost(plot, { kind: "municipal_fee", name: null, start_date: yearsAgo(2, 6, 1) }, [[yearsAgo(2, 6, 1), 6_000, "yearly"]]);
   reminder(mm, plot.id, "Ask the architect about the building permit", addDays(today, 24), "none", 0, "Plans are with the town office since spring.");
 
-  // ── Nordlys Holding ─────────────────────────────────────────────────────────────────────────────────────────────
+  // ── Fjordglim Holding ─────────────────────────────────────────────────────────────────────────────────────────────
   // B1: a three-room flat in Göteborg, in Swedish kronor.
   const boughtGbg = yearsAgo(3, 8, 1);
   const gbg = property(nl, { street: "Lindvägen 21", postal_code: "41301", city: "Göteborg", country: "SE", type: "apartment", floor: "2", building_floors: 4, living_area: 74, rooms: 3, year_built: 1962, currency: "SEK", purchase_year: year - 3, purchase_price_cents: 395_000_000, payment: "loan", loan_amount_cents: 260_000_000, loan_payment_cents: 1_150_000, loan_start: boughtGbg, loan_end: shiftDate(boughtGbg, 360) }, [["long_term", boughtGbg]], true, "goteborg.jpg");

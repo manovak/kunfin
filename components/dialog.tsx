@@ -316,14 +316,15 @@ export function DialogFooter({ failed, pending, save, cancel, danger = false, co
 
 // The footer of a window with nothing to save (a person's Edit in Settings → Members, whose changes each happen when
 // confirmed): the window's remove on the left as in DialogFooter, and one Done that closes it (full width on a phone).
-export function DialogDone({ done }: { done: string }) {
+// onDone: what Done does instead of closing (the last step of turning on two-step sign-in also refreshes the page).
+export function DialogDone({ done, onDone }: { done: string; onDone?: () => void }) {
   const close = useContext(CloseDialog);
   const remove = useContext(FooterRemove);
   return (
     <div className="sticky bottom-0 -mx-5 -mb-5 border-t border-rule bg-surface px-5 pt-4 pb-5 md:-mx-6 md:-mb-6 md:px-6 md:pb-6">
       <div className={buttonRowClass}>
         {remove && <div className={buttonRowStartClass}>{remove}</div>}
-        <button type="button" onClick={close} className={`${buttonClass} col-span-2`}>
+        <button type="button" onClick={onDone ?? close} className={`${buttonClass} col-span-2`}>
           {done}
         </button>
       </div>

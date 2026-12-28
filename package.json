@@ -1,6 +1,6 @@
 {
   "name": "kunfin",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "license": "MIT",
   "engines": {
@@ -28,7 +28,8 @@
     "mysql2": "^3.26.5",
     "next": "16.5.3",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "uqr": "0.1.2"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
