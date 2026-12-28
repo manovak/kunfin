@@ -6,7 +6,19 @@ import { redirect } from "next/navigation";
 import { deleteRefusal } from "@/lib/account";
 import { getSession, requireMember } from "@/lib/auth";
 import { isCurrency } from "@/lib/currency";
-import { endOtherSessions, endSession as endOneSession, passwordIsRight, setEmail, setPassword, signOut } from "@/lib/data/auth";
+import {
+  backupCodesOf,
+  confirmTwoStep,
+  endOtherSessions,
+  endSession as endOneSession,
+  passwordIsRight,
+  renewBackupCodes,
+  setEmail,
+  setPassword,
+  signOut,
+  startTwoStep,
+  turnOffTwoStep,
+} from "@/lib/data/auth";
 import { deleteAccount, updateMe } from "@/lib/data/me";
 import { parseNewEmail } from "@/lib/invites";
 import { isLocale } from "@/lib/i18n/locale";
@@ -128,6 +140,68 @@ export async function deleteMyAccount(_state: DeleteState, formData: FormData): 
   }
   await signOut(await headers()); // the sign-in is gone already; this only clears this browser's cookie
   redirect("/login?deleted=1");
+}
+
+// --- Two-step sign-in (My account; lib/data/auth.ts) ---
+
+// Turning it on, step 1: your password, then the address the authenticator app adds (shown as a QR code and a key).
+export type StartState = { error?: "currentWrong" | "failed"; uri?: string };
+
+export async function startTwoStepSignIn(_state: StartState, formData: FormData): Promise<StartState> {
+  await requireMember();
+  const password = formData.get("password");
+  if (typeof password !== "string" || password === "") return { error: "currentWrong" };
+  try {
+    const uri = await startTwoStep(await headers(), password);
+    return uri ? { uri } : { error: "currentWrong" };
+  } catch {
+    return { error: "failed" };
+  }
+}
+
+// Turning it on, step 2: the code from the app; then it is on, and step 3 shows the backup codes. The page refreshes
+// when the window closes (app/(settings)/settings/account/two-step.tsx), so the row says On.
+export type CodesState = { error?: "wrongCode" | "currentWrong" | "failed"; codes?: string[] };
+
+export async function confirmTwoStepSignIn(_state: CodesState, formData: FormData): Promise<CodesState> {
+  const member = await requireMember();
+  const code = formData.get("code");
+  if (typeof code !== "string" || !/^\d{6}$/.test(code)) return { error: "wrongCode" };
+  try {
+    if (!(await confirmTwoStep(await headers(), member.id, code)).ok) return { error: "wrongCode" };
+    return { codes: await backupCodesOf(member.id) };
+  } catch {
+    return { error: "failed" };
+  }
+}
+
+// New backup codes (the old ones stop working): your password first.
+export async function newBackupCodes(_state: CodesState, formData: FormData): Promise<CodesState> {
+  await requireMember();
+  const password = formData.get("password");
+  if (typeof password !== "string" || password === "") return { error: "currentWrong" };
+  try {
+    const codes = await renewBackupCodes(await headers(), password);
+    return codes ? { codes } : { error: "currentWrong" };
+  } catch {
+    return { error: "failed" };
+  }
+}
+
+export type OffState = { error?: "currentWrong" | "failed"; done?: boolean };
+
+// Turn it off: your password first; then sign-in asks for the password only.
+export async function turnOffTwoStepSignIn(_state: OffState, formData: FormData): Promise<OffState> {
+  const member = await requireMember();
+  const password = formData.get("password");
+  if (typeof password !== "string" || password === "" || !(await passwordIsRight(member.id, password))) return { error: "currentWrong" };
+  try {
+    await turnOffTwoStep(member.id);
+  } catch {
+    return { error: "failed" };
+  }
+  revalidatePath("/settings/account");
+  return { done: true };
 }
 
 // Sign out on all other devices: every sign-in but this one ends.

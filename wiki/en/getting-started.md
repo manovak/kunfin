@@ -23,6 +23,24 @@ You sign in with your email; you can change it yourself.
 
 > Check the new email for typos: kunfin can't send it a test message yet. Your other devices are signed out; this one stays signed in.
 
+## Turn on two-step sign-in {#two-step}
+
+A code from your phone as well as your password, so a stolen password alone gets no one in.
+
+1. Install an authenticator app on your phone, for example **Google Authenticator** or **Microsoft Authenticator**.
+2. Open **Settings → My account** and press **Turn on** next to **Two-step sign-in**.
+3. Type your password and press **Next**.
+4. On a computer, scan the QR code with the app. On a phone, press **Open in authenticator app**.
+5. Type the 6-digit code the app shows and press **Turn on**.
+6. **Download** or **Copy** your backup codes and keep them away from your phone. Press **Done**.
+
+> From now on kunfin asks for the code each time you sign in on a device. You then stay signed in there for 30 days.
+
+- Phone lost? On the code step, press **Use a backup code instead**. Each backup code works once.
+- New phone? In **Settings → My account**, press **Turn off**, then **Turn on** again with the new phone.
+- Running low on codes? **New backup codes** in **Settings → My account** makes 10 new ones; the old ones stop working.
+- Phone and codes both lost? An administrator can turn it off for you (**Settings → Members**). The only administrator uses the **setup code** from the server's settings (SETUP_CODE) on the code step.
+
 ## Delete your account {#delete-account}
 
 Leaving for good? You can delete your own account.

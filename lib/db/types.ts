@@ -36,6 +36,16 @@ export interface AuthSession {
   updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
 }
 
+export interface AuthTwoFactor {
+  id: string;
+  user_id: string;
+  secret: string;
+  backup_codes: string;
+  verified: Generated<boolean>;
+  failed_verification_count: Generated<number>;
+  locked_until: ColumnType<Date | null, Date | string | null, Date | string | null>;
+}
+
 export interface AuthUser {
   id: string;
   name: string;
@@ -44,6 +54,9 @@ export interface AuthUser {
   image: string | null;
   created_at: ColumnType<Date, Date | string | undefined, Date | string>;
   updated_at: ColumnType<Date, Date | string | undefined, Date | string>;
+  two_factor_enabled: Generated<boolean>;
+  two_factor_off_by: string | null;
+  two_factor_off_at: ColumnType<Date | null, Date | string | null, Date | string | null>;
 }
 
 export interface AuthVerification {
@@ -474,6 +487,7 @@ export interface DB {
   app_setting: AppSetting;
   auth_account: AuthAccount;
   auth_session: AuthSession;
+  auth_two_factor: AuthTwoFactor;
   auth_user: AuthUser;
   auth_verification: AuthVerification;
   backup_log: BackupLog;

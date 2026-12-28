@@ -196,6 +196,13 @@ export const propertyUseTagClass = (status: "rented" | "home" | "empty") =>
 export const filterChipClass = (picked: boolean) =>
   `press inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm font-semibold ${picked ? "bg-primary text-on-primary" : "bg-surface-2 text-ink hover:bg-line"}`;
 export const errorTextClass = "text-sm font-medium text-danger";
+// A 6-digit code (two-step sign-in, docs/ui.md "Codes"): one field drawn as six boxes (components/code-field.tsx).
+// A box with one of its three looks (never two, or their borders compete): codeBoxIdleClass, codeBoxActiveClass where
+// the next digit goes while it has focus, codeBoxErrorClass after a wrong code.
+export const codeBoxClass = "flex h-14 items-center justify-center rounded-xl font-mono text-2xl text-ink";
+export const codeBoxIdleClass = "border border-control bg-surface-2";
+export const codeBoxActiveClass = "border-2 border-brand bg-surface";
+export const codeBoxErrorClass = "border-2 border-danger bg-surface-2";
 export const okTextClass = "text-sm font-medium text-brand";
 // A link in a side menu (the app's sidebar, the Settings menu): a 44 px pill on the page's ground; the current one is
 // a white pill with a shadow.

@@ -23,6 +23,24 @@ Prijavljuješ se e-poštom; možeš je sam promijeniti.
 
 > Provjeri novu e-poštu ima li tipfelera: kunfin joj još ne može poslati probnu poruku. Na ostalim uređajima bit ćeš odjavljen; na ovome ostaješ prijavljen.
 
+## Uključivanje prijave u dva koraka {#two-step}
+
+Uz lozinku i kôd s mobitela, pa sama ukradena lozinka nikoga ne pušta unutra.
+
+1. Instaliraj aplikaciju za autentifikaciju na mobitel, na primjer **Google Authenticator** ili **Microsoft Authenticator**.
+2. Otvori **Postavke → Moj račun** i pritisni **Uključi** pokraj **Prijava u dva koraka**.
+3. Upiši lozinku i pritisni **Dalje**.
+4. Na računalu skeniraj QR kôd aplikacijom. Na mobitelu pritisni **Otvori u aplikaciji za autentifikaciju**.
+5. Upiši kôd od 6 znamenki koji aplikacija prikazuje i pritisni **Uključi**.
+6. **Preuzmi** ili **Kopiraj** rezervne kodove i drži ih podalje od mobitela. Pritisni **Gotovo**.
+
+> Od sada kunfin traži kôd svaki put kad se prijaviš na nekom uređaju. Ondje tada ostaješ prijavljen 30 dana.
+
+- Izgubio si mobitel? Na koraku s kôdom pritisni **Upotrijebi rezervni kôd**. Svaki rezervni kôd vrijedi jednom.
+- Novi mobitel? U **Postavke → Moj račun** pritisni **Isključi**, pa ponovno **Uključi** s novim mobitelom.
+- Ponestaje kodova? **Novi rezervni kodovi** u **Postavke → Moj račun** daju 10 novih; stari prestaju vrijediti.
+- Nema ni mobitela ni kodova? Administrator ti je može isključiti (**Postavke → Članovi**). Jedini administrator na koraku s kôdom koristi **kôd za postavljanje** iz postavki poslužitelja (SETUP_CODE).
+
 ## Brisanje računa {#delete-account}
 
 Odlaziš zauvijek? Svoj račun možeš sam obrisati.

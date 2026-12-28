@@ -28,6 +28,9 @@ Every field that holds, or may hold, data about a person. A new one is added her
 | `auth_session.user_agent` | The browser and device of a sign-in | Yes, a little (which devices someone uses) | Shown under Where you're signed in, so a person can sign out a device they don't know (owner-approved, 6.12.2026); gone with the session |
 | `auth_session.ip_address` | Better Auth's place for an IP address | No: always empty (a check refuses anything else) | kunfin keeps no IP addresses (owner's decision, 6.12.2026) |
 | `auth_account.password` | A hash of the password (scrypt), never the password | Yes (members, not tenants) | Checks the password at sign-in (owner-approved, 6.12.2026) |
+| `auth_user.two_factor_off_by` | The administrator who last turned someone's two-step sign-in off (with `two_factor_off_at`) | Yes, a little (who acted for whom) | Shown in that person's My account until they turn it on again, so a turn-off nobody asked for is seen (owner-approved, 28.12.2026) |
+| `auth_two_factor.secret` | A login's authenticator-app key, encrypted with the sign-in secret | No (a key, not about the person) | Checks the 6-digit code at sign-in (two-step sign-in, owner-approved 28.12.2026); goes when it is turned off |
+| `auth_two_factor.backup_codes` | That login's 10 backup codes, encrypted the same way, each removed once used | No (keys) | Signs in when the phone is lost; goes when it is turned off |
 | `app_setting.name` | The name of an app setting (auth_secret) | No | The secret that signs sign-in cookies, made on the first start |
 | `invitation.email` | The email someone is invited with | Yes | Their sign-in; kept until the invite is used, cancelled or runs out, removed 30 days later (owner-approved, 16.11.2026) |
 | `invitation.name` | The name an invite suggests | Yes | Prefilled when they join; removed with the invite |

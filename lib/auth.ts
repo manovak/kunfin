@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { allows, roleIn as companyRole, type Actor } from "@/lib/data/access";
 import { listSessions, sessionFrom } from "@/lib/data/auth";
@@ -34,7 +34,11 @@ export type Member = {
 // Cached for the current request.
 export const getSession = cache(async (): Promise<{ id: string; email: string; token: string } | null> => {
   if (!(await isSetUp())) return null;
-  const session = await sessionFrom(await headers());
+  // The cookies as this render sees them: after a server action that replaced the session (turning on two-step
+  // sign-in does), cookies() already has the new one while the request's own headers still carry the old.
+  const request = new Headers(await headers());
+  request.set("cookie", (await cookies()).toString());
+  const session = await sessionFrom(request);
   return session ? { id: session.userId, email: session.email, token: session.token } : null;
 });
 

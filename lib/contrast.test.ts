@@ -29,6 +29,7 @@ const PAIRS = [
   ["on-home-soft", "home-soft"],
   ["on-good-soft", "good-soft"],
   ["on-photo", "shade"],
+  ["qr-ink", "qr-paper"],
   // A company's initials in the rail.
   ["on-company", "company-1"],
   ["on-company", "company-2"],

@@ -16,8 +16,10 @@ import { companyPath, getOrganization } from "@/lib/organization";
 import { extraNamesOf, reminderProperties } from "@/lib/extras";
 import { listCompanyAll, listExtras, listProperties } from "@/lib/properties";
 import { getAttention, getCalendar, getDoneReminders } from "@/lib/reminders";
-import { cardHeaderClass, pageTitleClass, secondaryButtonClass, sectionTitleClass, textLinkClass } from "@/lib/ui";
+import { cardHeaderClass, noteClass, pageTitleClass, secondaryButtonClass, sectionTitleClass, textLinkClass } from "@/lib/ui";
+import { ClearQuery } from "@/components/clear-query";
 import { EmptyState } from "@/components/empty-state";
+import { twoStepOf } from "@/lib/data/auth";
 import { SearchOpener } from "./app-search";
 import { GettingStarted } from "./getting-started";
 import { CurrencySelect } from "./currency-select";
@@ -57,6 +59,8 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
     listExtras(organization.id),
   ]);
   const extraNames = extraNamesOf(await listCompanyAll(organization.id), all.property.types);
+  // Signed in with a backup code (?backupCode=1, app/login/actions.ts): how many are left, once.
+  const backupCodesLeft = query.backupCode === "1" ? (await twoStepOf(member.id)).codesLeft : null;
   const active = properties.filter((p) => !p.archived_at);
   // What is late first (its date in red), then the next 30 days; what comes later shows in the calendar.
   const { overdue, nextMonth } = groupAttention(items, today);
@@ -95,6 +99,20 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         </div>
         <CurrencySelect label={h.showAmountsIn} currencies={["EUR", ...CURRENCIES.filter((code) => code !== "EUR").sort()]} picked={member.displayCurrency} />
       </header>
+
+      {backupCodesLeft !== null && (
+        <p role="status" className={noteClass}>
+          <b className="font-semibold">{h.usedBackupCode.title.replace("{n}", String(backupCodesLeft))}</b>
+          <span>
+            {h.usedBackupCode.lead}{" "}
+            <Link href="/settings/account" className={textLinkClass}>
+              {h.usedBackupCode.link}
+            </Link>
+            .
+          </span>
+          <ClearQuery />
+        </p>
+      )}
 
       <GettingStarted member={member} t={h.start} propertyIds={properties.map((p) => p.id)} />
 

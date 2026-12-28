@@ -94,6 +94,21 @@ function membersPage(error: RoleError | undefined, at: string) {
   return error ? `${page}?error=${error}${UUID.test(at) ? `&at=${at}` : ""}` : page;
 }
 
+export type TwoStepOffState = { error?: "password" | "failed"; done?: boolean };
+
+// Turn off someone's two-step sign-in (a person's Edit, administrators only; not for yourself): your own password
+// first. They then sign in with their password, and My account tells them who turned it off.
+export async function turnOffTwoStep(userId: string, _state: TwoStepOffState, formData: FormData): Promise<TwoStepOffState> {
+  const member = await requireAdmin();
+  const password = formData.get("password");
+  if (!UUID.test(userId) || userId === member.id) return { error: "failed" };
+  if (typeof password !== "string" || password === "") return { error: "password" };
+  const result = await people.turnOffTwoStep({ userId: member.id }, userId, password).catch(() => ({ error: "failed" as const }));
+  if (result.error) return { error: result.error === "password" ? "password" : "failed" };
+  revalidatePath("/settings/members");
+  return { done: true };
+}
+
 // Copy sign-in link (a person's Edit, administrators only; not for yourself): a one-time link to choose a new password,
 // for 24 hours, replacing that person's older ones (app/reset uses it). Gives back the link; only its hash is kept.
 // null: not made.

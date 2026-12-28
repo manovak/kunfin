@@ -25,6 +25,8 @@ import {
 import { SettingsTitle } from "../menu";
 import { endSession, signOutOthers } from "./actions";
 import { AccessibilityPreferences, DeleteAccountDialog, EmailDialog, NameDialog, PasswordDialog, Preferences } from "./settings-forms";
+import { NewBackupCodes, TurnOffTwoStep, TurnOnTwoStep } from "./two-step";
+import { twoStepOf } from "@/lib/data/auth";
 import { titled } from "@/lib/page-title";
 
 export const generateMetadata = titled((t) => t.settings.sections.account);
@@ -53,6 +55,17 @@ export default async function AccountPage() {
   const value = "min-w-0 flex-1";
   const hint = "block text-sm font-normal text-muted";
   const demo = isDemo(); // the demo keeps its shared logins as they are (lib/data refuses these too)
+  // Two-step sign-in: On with its backup codes left (red from 3 down), or Off, with who turned it off for them.
+  const twoStep = await twoStepOf(member.id);
+  const s = t.twoStepping;
+  const lowOnCodes = twoStep.on && twoStep.codesLeft <= 3;
+  const twoStepHint = twoStep.on
+    ? lowOnCodes
+      ? s.appHint
+      : s.onHint.replace("{n}", String(twoStep.codesLeft))
+    : twoStep.offBy && twoStep.offAt
+      ? s.offBy.replace("{name}", twoStep.offBy).replace("{date}", date(twoStep.offAt.toISOString()))
+      : t.twoStepHint;
 
   return (
     <div className="flex flex-col gap-5">
@@ -95,6 +108,29 @@ export default async function AccountPage() {
               ••••••••
             </span>
             {demo ? <LockedButton label={t.change} className={smallButtonClass} /> : <PasswordDialog t={t} common={common} own={[member.name, member.email]} />}
+          </div>
+          <div className={settingRowClass}>
+            <span className={settingLabelClass}>{t.twoStep}</span>
+            {/* basis-48: with its two buttons the hint keeps its width, and on a phone the buttons go under it. */}
+            <span className={`${value} basis-48 font-semibold`}>
+              {twoStep.on ? s.on : t.off}
+              <span className={hint}>{twoStepHint}</span>
+              {lowOnCodes && <span className={`${hint} font-medium text-danger`}>{s.lowHint.replace("{n}", String(twoStep.codesLeft))}</span>}
+            </span>
+            {demo ? (
+              <LockedButton label={s.turnOn} className={smallButtonClass} />
+            ) : (
+              <span className="flex flex-wrap gap-2">
+                {/* Stays in place once it is on (its button hidden), so its window can still show the backup codes. */}
+                <TurnOnTwoStep t={t} common={common} email={member.email} onlyAdmin={refusal?.kind === "lastAdmin"} hidden={twoStep.on} />
+                {twoStep.on && (
+                  <>
+                    <NewBackupCodes t={t} common={common} email={member.email} />
+                    <TurnOffTwoStep t={t} common={common} />
+                  </>
+                )}
+              </span>
+            )}
           </div>
           <div className={settingRowClass}>
             <span className={settingLabelClass}>{common.signOut}</span>

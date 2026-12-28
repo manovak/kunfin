@@ -20,6 +20,18 @@ kunfin ne šalje e-poštu, pa joj administrator daje poveznicu za odabir nove lo
 - Na ostalim uređajima bit će odjavljena; ondje se prijavi novom lozinkom.
 - Nova poveznica zamjenjuje staru. Samo je administratori mogu izraditi, i to ne za sebe: oni koriste **Promijeni lozinku** u **Postavke → Moj račun**.
 
+## Isključivanje nečije prijave u dva koraka {#two-step-off}
+
+Netko je izgubio mobitel i rezervne kodove: administrator mu isključuje prijavu u dva koraka.
+
+1. Najprije ga nazovi, da provjeriš da to stvarno on traži.
+2. Otvori **Postavke → Članovi** i pritisni **Uredi** na njegovu retku.
+3. Pokraj **Prijava u dva koraka** pritisni **Isključi**, upiši svoju lozinku i ponovno pritisni **Isključi**.
+4. Javi mu: prijavljuje se lozinkom, a ponovno je može uključiti s novim mobitelom u **Postavke → Moj račun**.
+
+- U njegovu Mom računu piše tko ju je isključio i kada.
+- To mogu samo administratori, i to ne za sebe: oni koriste **Isključi** u **Postavke → Moj račun**, ili kôd za postavljanje kad se ne mogu prijaviti.
+
 ## Uloge: tko što smije {#roles}
 
 Svaka osoba ima ulogu u svakoj tvrtki.
