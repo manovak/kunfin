@@ -30,7 +30,6 @@ export function TurnOnTwoStep({ t, common, email, onlyAdmin, hidden }: { t: Sett
       title={s.title}
       subtitle={s.steps[step - 1]}
       progress={{ step, of: 3 }}
-      steady
       width="max-w-lg"
       onOpen={() => setStep(1)}
     >
